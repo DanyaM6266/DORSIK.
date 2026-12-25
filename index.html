@@ -565,91 +565,2833 @@ const lobbyZones = new Array(
     { x: 245, type: 'promo', label: '🎁 Промокоды', color: 'rgb(16, 185, 129)' },
     { x: 340, type: 'floor', floor: 'rooftop', label: '🛗 Лифт: The Rooftop', color: 'rgb(59, 130, 246)' },
     { x: 430, type: 'floor', floor: 'hotel', label: '🛗 Лифт: The Hotel', color: 'rgb(180, 120, 60)' },
-    { x: 515, type: 'floor', floor: 'mines', label: '🛗 Лифт: The Mines', color: 'rgb(100, 116, 139)' },
-    { x: 600, type: 'floor', floor: 'archives', label: '🛗 Лифт: The Archives', color: 'rgb(202, 138, 4)' },
-    { x: 690, type: 'more_floors', label: '🛗 Другие лифты (3)', color: 'rgb(239, 68, 68)' }
-);
+то до оуоуовллвлцлйллцщцfunction drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
 
-window.addEventListener('keydown', function(e) {
-    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') { moveDir = -1; targetClickX = null; }
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') { moveDir = 1; targetClickX = null; }
-    if ((e.key === 'e' || e.key === 'E' || e.key === 'у' || e.key === 'У' || e.key === ' ') && mode === 'lobby') triggerZoneAction();
-});
-window.addEventListener('keyup', function(e) {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'a' || e.key === 'd' || e.key === 'A' || e.key === 'D' || e.key === 'ф' || e.key === 'в') moveDir = 0;
-});
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
 
-document.getElementById('main-canvas').addEventListener('click', function(e) {
-    if (mode !== 'lobby') return;
-    const rect = this.getBoundingClientRect();
-    targetClickX = ((e.clientX - rect.left) / rect.width) * 760;
-});
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
 
-function closeZoneModal() { document.getElementById('zone-modal').style.display = 'none'; }
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
 
-function triggerZoneAction() {
-    if (mode !== 'lobby' || !nearZone) return;
-    if (nearZone.type === 'floor') { enterElevator(nearZone.floor, 1); return; }
-    if (nearZone.type === 'teleport') { enterElevator(savedTeleportFloor, savedTeleportDoor); return; }
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
 
-    const modal = document.getElementById('zone-modal');
-    const title = document.getElementById('zone-modal-title');
-    const body = document.getElementById('zone-modal-body');
-    modal.style.display = 'flex';
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
 
-    if (nearZone.type === 'shop') {
-        title.textContent = '🛒 Магазин (за монеты 🪙)';
-        body.innerHTML = '<div class="shop-grid">'
-            + '<button class="shop-btn" onclick="buyItem(\'flashlight\', 40)">🔦 Фонарик (40 🪙)</button>'
-            + '<button class="shop-btn" onclick="buyItem(\'lockpick\', 50)">🗝 Отмычка (50 🪙)</button>'
-            + '<button class="shop-btn" onclick="buyItem(\'vitamins\', 60)">💊 Витамины (60 🪙)</button>'
-            + '<button class="shop-btn" onclick="buyItem(\'crucifix\', 120)">✝️ Крест (120 🪙)</button>'
-            + '</div><div id="inv-modal-line" style="font-size:0.86em;color:rgb(200,180,150);">Инвентарь: ' + (inventory.length ? inventory.join(', ') : 'пусто') + '</div>';
-    } else if (nearZone.type === 'skins') {
-        title.textContent = '👕 Скины за кнобсы 🔘';
-        body.innerHTML = '<div class="shop-grid" id="skins-modal-grid"></div>';
-        renderSkinsInModal();
-    } else if (nearZone.type === 'promo') {
-        title.textContent = '🎁 Промокоды';
-        body.innerHTML = '<div style="font-size:0.85em;margin-bottom:8px;">Коды: <strong>ROOFTOP</strong>, <strong>DOORS2026</strong>, <strong>DANYAM</strong>, <strong>CURIOUS</strong></div>'
-            + '<div class="chat-input-row"><input type="text" id="promo-inp" placeholder="Введите код..."><button class="net-btn" onclick="redeemPromo()">ОК</button></div>'
-            + '<div id="promo-res" style="margin-top:8px;font-weight:bold;font-size:0.88em;"></div>';
-    } else if (nearZone.type === 'more_floors') {
-        title.textContent = '🛗 Выберите лифт этажа';
-        body.innerHTML = '<div class="shop-grid">'
-            + '<button class="shop-btn" onclick="closeZoneModal();enterElevator(\'outdoors\',1)">🌲 The Outdoors (36 дв.)</button>'
-            + '<button class="shop-btn" onclick="closeZoneModal();enterElevator(\'backdoor\',1)">⏳ The Backdoor (50 дв.)</button>'
-            + '<button class="shop-btn" onclick="closeZoneModal();enterElevator(\'stairwell\',1)">🪜 The Stairwell (100 пр.)</button>'
-            + '</div>';
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
     }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
 }
 
-function renderSkinsInModal() {
-    const grid = document.getElementById('skins-modal-grid');
-    if (!grid) return;
-    grid.innerHTML = '';
-    skinsCatalog.forEach(function(sk) {
-        const owned = unlockedSkins.includes(sk.id);
-        const isEq = equippedSkin === sk.id;
-        const b = document.createElement('button');
-        b.className = 'shop-btn' + (isEq ? ' equipped' : '');
-        b.textContent = isEq ? '✅ ' + sk.name : (owned ? '👕 ' + sk.name : '🔒 ' + sk.name + ' (' + sk.cost + ' 🔘)');
-        b.onclick = function() {
-            if (owned) { equippedSkin = sk.id; renderSkinsInModal(); }
-            else if (knobs >= sk.cost) { knobs -= sk.cost; unlockedSkins.push(sk.id); equippedSkin = sk.id; updateHUD(); renderSkinsInModal(); }
-        };
-        grid.appendChild(b);
-    });
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
 }
 
-function redeemPromo() {
-    const inp = document.getElementById('promo-inp');
-    const res = document.getElementById('promo-res');
-    const code = inp.value.trim().toUpperCase();
-    inp.value = '';
-    if (!code || usedPromos.includes(code)) { res.style.color = 'rgb(255,110,110)'; res.textContent = 'Неверный или использованный код!'; return; }
-    const map = { ROOFTOP: { k: 150, c: 100 }, DOORS2026: { k: 100, c: 80 }, DANYAM: { k: 200, c: 150 }, CURIOUS: { k: 120, c: 50 } };
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+function drawSmileEntity(ctx, x, y, color, eyesColor) {
+    const aura = ctx.createRadialGradient(x, y, 10, x, y, 85);
+    aura.addColorStop(0, color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgb(10, 10, 14)';
+    ctx.beginPath();
+    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyesColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 30, y - 16);
+    ctx.lineTo(x - 8, y - 8);
+    ctx.lineTo(x - 22, y - 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y - 16);
+    ctx.lineTo(x + 8, y - 8);
+    ctx.lineTo(x + 22, y - 4);
+    ctx.fill();
+    ctx.strokeStyle = eyesColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 26, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const t = now / 1000;
+    const c = document.getElementById('main-canvas');
+    const ctx = c.getContext('2d');
+
+    if (mode === 'lobby') {
+        let isMoving = false;
+        if (moveDir !== 0) {
+            playerX += moveDir * 4.2;
+            isMoving = true;
+        } else if (targetClickX !== null) {
+            const diff = targetClickX - playerX;
+            if (Math.abs(diff) > 5) {
+                playerX += Math.sign(diff) * 4.2;
+                isMoving = true;
+            } else {
+                targetClickX = null;
+            }
+        }
+        playerX = Math.max(35, Math.min(725, playerX));
+        if (isMoving && currentServerNum > 0 && Math.random() < 0.25) {
+            broadcastData({ type: 'move', sender: playerName, x: playerX, skin: equippedSkin }, null);
+        }
+
+        ctx.fillStyle = 'rgb(44, 28, 18)';
+        ctx.fillRect(0, 0, 760, 220);
+        ctx.fillStyle = 'rgb(28, 18, 12)';
+        ctx.fillRect(0, 220, 760, 65);
+        ctx.fillStyle = 'rgb(135, 28, 28)';
+        ctx.fillRect(0, 238, 760, 34);
+
+        const allZones = lobbyZones.slice();
+        if (savedTeleportFloor && savedTeleportDoor > 0) {
+            allZones.push({ x: 730, type: 'teleport', label: '🌀 Телепорт (' + savedTeleportDoor + ')', color: 'rgb(139, 92, 246)' });
+        }
+
+        nearZone = null;
+        allZones.forEach(function(z) {
+            const isNear = Math.abs(playerX - z.x) < 36;
+            if (isNear) nearZone = z;
+
+            ctx.fillStyle = 'rgb(20, 16, 14)';
+            ctx.fillRect(z.x - 28, 110, 56, 110);
+            ctx.strokeStyle = isNear ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(z.x - 28, 110, 56, 110);
+
+            const doorOpen = (z.type === 'floor' && isNear) ? 14 : 0;
+            ctx.fillStyle = z.color;
+            ctx.fillRect(z.x - 26, 112, 25 - doorOpen, 106);
+            ctx.fillRect(z.x + 1 + doorOpen, 112, 25 - doorOpen, 106);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText(z.label.slice(0, 15), z.x - 34, 102);
+        });
+
+        const promptBtn = document.getElementById('interact-btn');
+        if (nearZone) {
+            promptBtn.style.display = 'block';
+            promptBtn.textContent = nearZone.label;
+        } else {
+            promptBtn.style.display = 'none';
+        }
+
+        Object.keys(remotePlayers).forEach(function(rpName) {
+            const rp = remotePlayers[rpName];
+            drawCharacter(ctx, rp.x, 250, rp.skin, rpName, false, t);
+        });
+
+        drawCharacter(ctx, playerX, 250, equippedSkin, 'Ты', isMoving, t);
+    } else {
+        const f = floorsData[activeFloor] || floorsData.rooftop;
+        const flicker = Boolean(monsterAttack) && (Math.floor(t * 14) % 2 === 0);
+        if (activeFloor === 'rooftop') {
+            ctx.fillStyle = (monsterAttack === 'The KYTP' && flicker) ? 'rgb(120, 100, 20)' : 'rgb(12, 18, 36)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(240, 244, 255)';
+            ctx.beginPath();
+            ctx.arc(620, 48, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgb(30, 34, 42)';
+            ctx.fillRect(0, 200, 760, 85);
+        } else {
+            ctx.fillStyle = flicker ? 'rgb(25, 8, 8)' : f.wall;
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.fillStyle = 'rgb(28, 18, 12)';
+            ctx.fillRect(0, 210, 760, 75);
+        }
+        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
+        ctx.fillRect(320, 55, 120, 155);
+        ctx.strokeStyle = f.trim;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(320, 55, 120, 155);
+        ctx.fillStyle = 'rgb(235, 205, 145)';
+        ctx.fillRect(342, 70, 76, 22);
+        ctx.fillStyle = 'black';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(formatDoorText().slice(0, 8), 352, 85);
+
+        if (hasTeleport) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.7)';
+            ctx.beginPath();
+            ctx.ellipse(510, 140, 32, 50, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = 'rgb(56, 36, 22)';
+        ctx.fillRect(75, 50, 80, 160);
+
+        if (monsterAttack) {
+            const col = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgba(250, 204, 21, 0.85)' : 'rgba(30, 30, 45, 0.9)';
+            const eye = (monsterAttack === 'Flash' || monsterAttack === 'The KYTP') ? 'rgb(254, 240, 138)' : 'white';
+            drawSmileEntity(ctx, 380 + Math.sin(t * 45) * 6, 135, col, eye);
+        }
+        if (isHidden) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(0, 0, 760, 285);
+            ctx.clearRect(280, 70, 200, 18);
+            ctx.clearRect(280, 105, 200, 18);
+        }
+    }
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+https://danyam6266.github.io/Standoff-2https://danyam6266.github.io/Standoff-29066970293:AAF8h_myHL0NkOSSN8Bfo2h3YBZbENRWEBshttps://danyam6266.github.io/Standoff-2sb_publishable_J-NHqaCPN485z6doe4CdxQ_V9ln6RvHsb_publishable_J-NHqaCPN485z6doe4CdxQ_V9ln6RvHhttps://omistbhflexcokhzbdbk.supabase.cosb_publishable_J-NHqaCPN485z6doe4CdxQ_V9ln6RvHhttps://danyam6266.github.io/Standoff-29066970293:AAF8h_myHL0NkOSSN8Bfo2h3YBZbENRWEBshttps://danyam6266.github.io/Standoff-29066970293:AAF8h_myHL0NkOSSN8Bfo2h3YBZbENRWEBshttps://danyam6266.github.io/Standoff-29066970293:AAF8h_myHL0NkOSSN8Bfo2h3YBZbENRWEBshttps://danyam6266.github.io/Standoff-2: 50 } };
     if (map[code]) {
         usedPromos.push(code); knobs += map[code].k; coins += map[code].c; updateHUD();
         res.style.color = 'rgb(74,222,128)'; res.textContent = '🎉 +' + map[code].k + ' кнобсов и +' + map[code].c + ' монет!';
@@ -768,7 +3510,7 @@ function handleSpecialAction() {
         }
         updateSpecialButton();
         return;
-    }
+    }https://omistbhflexcokhzbdbk.supabase.cohttps://omistbhflexcokhzbdbk.supabase.cosb_publishable_J-NHqaCPN485z6doe4CdxQ_V9ln6RvHhttps://omistbhflexcokhzbdbk.supabase.cohttps://danyam6266.github.io/Geometry-Dash-Mini-App/newyear.htmlhttps://omistbhflexcokhzbdbk.supabase.cohttps://danyam6266.github.io/Geometry-Dash-Mini-App/newyear.htmlhttps://omistbhflexcokhzbdbk.supabase.cohttps://danyam6266.github.io/Geometry-Dash-Mini-App/newyear.htmlhttps://omistbhflexcokhzbdbk.supabase.cohttps://danyam6266.github.io/Geometry-Dash-Mini-App/newyear.htmlhttps://omistbhflexcokhzbdbk.supabase.cohttps://omistbhflexcokhzbdbk.supabase.cohttps://danyam6266.github.io/Geometry-Dash-Mini-App/newyear.htmlhttps://omistbhflexcokhzbdbk.supabase.cohttps://danyam6266.github.io/Geometry-Dash-Mini-App/newyear.html
     if (hasTeleport) {
         saveTeleportManual();
         hasTeleport = false;
