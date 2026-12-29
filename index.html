@@ -216,10 +216,24 @@
       </div>
     </div>
     <div class="top-group">
+            <button id="net-btn" class="pill" style="cursor:pointer; border-color:#4fc3f7; color:#4fc3f7;">Сеть 🌐</button>
       <button id="sound-toggle-btn" class="icon-circle-btn" title="Звук">🔊</button>
       <button id="lobby-shop-btn" class="icon-circle-btn" title="Магазин">🛒</button>
       <button id="chat-toggle-btn" class="icon-circle-btn" title="Чат">💬</button>
       <button id="fullscreen-btn" class="icon-circle-btn" title="Полный экран">⛶</button>
+    </div>
+  </div>
+  <div id="net-modal" class="modal hidden">
+    <div class="shop-card" style="max-width:360px; text-align:center;">
+      <h2 style="color:#4fc3f7; margin-bottom:6px;">Сетевая игра 🌐</h2>
+      <p id="net-status-text" style="font-size:12px; color:#aaa; margin-bottom:14px;">Сервер: общий (doors-lobby)</p>
+      <button id="btn-random-srv" class="action-btn" style="width:100%; margin-bottom:10px; background:#0d47a1; border-color:#4fc3f7;">
+        Подключиться к любому серверу 🔡 🌐
+      </button>
+      <button id="btn-code-srv" class="action-btn" style="width:100%; margin-bottom:12px; background:#1b4332; border-color:#81c784;">
+        Подключиться к конкретному номеру сервера 🌐
+      </button>
+      <button id="close-net-btn" class="pill" style="cursor:pointer;">Закрыть</button>
     </div>
   </div>
 
@@ -234,7 +248,10 @@
   <!-- Чат -->
   <div id="chat-box" class="hidden">
     <div id="chat-messages"></div>
-    <input type="text" id="chat-input" placeholder="Сообщение..." />
+        <div style="display:flex; gap:4px; margin-top:4px;">
+      <input type="text" id="chat-input" placeholder="Сообщение..." style="flex:1;" />
+      <button id="chat-send-btn" class="pill" style="cursor:pointer; padding:4px 8px; border-color:#ffd700; color:#ffd700;">➤</button>
+        </div>
   </div>
 
   <!-- Ежедневный магазин -->
@@ -775,8 +792,8 @@
     };
 
     // === 4. ПОДКЛЮЧЕНИЕ SUPABASE REALTIME ===
-    const SUPABASE_URL = 'https://' + 'hqtisuaafrmnutojyo.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_q6tFUHG2P7PoEwlsXOTYpg_WRJu4w8I';
+    const SUPABASE_URL = 'https://hqtfisueafrznuuiejye.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_p6tFUHGZP7PoEwlsXOIYpg_HMRJu4w8';
 
     let supabaseClient = null;
     let realtimeChannel = null;
@@ -808,7 +825,60 @@
         })
         .subscribe();
     }
+    function switchServer(serverName) {
+      if (!supabaseClient) return;
+      if (realtimeChannel) supabaseClient.removeChannel(realtimeChannel);
+      Object.values(otherPlayers).forEach(m => scene.remove(m));
+      for (const k in otherPlayers) delete otherPlayers[k];
 
+      realtimeChannel = supabaseClient.channel('doors-room-' + serverName, {
+        config: { broadcast: { self: false } }
+      });
+      realtimeChannel
+        .on('broadcast', { event: 'pos' }, ({ payload }) => {
+          if (!otherPlayers[payload.id]) {
+            const m = new THREE.Mesh(
+              new THREE.BoxGeometry(0.6, 1.7, 0.6),
+              new THREE.MeshStandardMaterial({ color: 0x4fc3f7 })
+            );
+            scene.add(m);
+            otherPlayers[payload.id] = m;
+          }
+          otherPlayers[payload.id].position.set(payload.x, payload.y - 0.85, payload.z);
+          otherPlayers[payload.id].rotation.y = payload.yaw;
+        })
+        .on('broadcast', { event: 'chat' }, ({ payload }) => {
+          addChatLine(payload.sender, payload.text);
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            document.getElementById('net-status-text').textContent = `Подключено: Сервер #${serverName}`;
+            showBanner(`🌐 Вы вошли на Сервер #${serverName}!`);
+          }
+        });
+    }
+
+    document.getElementById('net-btn').onclick = () => {
+      SFX.click();
+      document.getElementById('net-modal').classList.remove('hidden');
+    };
+    document.getElementById('close-net-btn').onclick = () => {
+      SFX.click();
+      document.getElementById('net-modal').classList.add('hidden');
+    };
+    document.getElementById('btn-random-srv').onclick = () => {
+      SFX.click();
+      switchServer('random-' + (Math.floor(Math.random() * 5) + 1));
+      document.getElementById('net-modal').classList.add('hidden');
+    };
+    document.getElementById('btn-code-srv').onclick = () => {
+      SFX.click();
+      const num = prompt('Введите номер сервера (например: 777):');
+      if (num && num.trim()) {
+        switchServer(num.trim());
+        document.getElementById('net-modal').classList.add('hidden');
+      }
+    };
     function addChatLine(sender, text) {
       const box = document.getElementById('chat-messages');
       const line = document.createElement('div');
@@ -2389,6 +2459,12 @@
 
       renderer.render(scene, camera);
     }
+        document.getElementById('chat-send-btn').onclick = () => {
+      const inp = document.getElementById('chat-input');
+      if (inp.value.trim()) {
+        inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      }
+    };
     initSupabase();
     buildLobby();
     animate();
