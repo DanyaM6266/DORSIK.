@@ -1245,12 +1245,83 @@
           officeDesk.position.set(-4.5, 0.42, dz);
           worldGroup.add(officeDesk);
         });
-      } else if (floor === 'stairwell') {
-        for (let s = 0; s < 8; s++) {
-          const step = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.25, 0.9), new THREE.MeshStandardMaterial({ color: 0x5d4037 }));
-          step.position.set(4.5, 0.2 + s * 0.45, -4 - s * 1.4);
+            } else if (floor === 'stairwell') {
+        ground.material.color.setHex(0x262626);
+        leftWall.material.color.setHex(0x333333);
+        rightWall.material.color.setHex(0x333333);
+        backWall.material.color.setHex(0x2b2b2b);
+        frontWall.material.color.setHex(0x2b2b2b);
+        if (ceiling) ceiling.position.y = 9.5;
+        roomLight1.color.setHex(0xffe0b2);
+        roomLight1.intensity = 1.1;
+        roomLight2.position.set(0, 8.2, -18);
+
+        const concreteMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.9 });
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.7 });
+
+        for (let s = 0; s < 16; s++) {
+          const stepH = (s + 1) * 0.25;
+          const step = new THREE.Mesh(new THREE.BoxGeometry(5.2, stepH, 0.8), concreteMat);
+          step.position.set(0, stepH / 2, -3.2 - s * 0.75);
           worldGroup.add(step);
         }
+        const landing = new THREE.Mesh(new THREE.BoxGeometry(17.5, 4.0, 7.2), concreteMat);
+        landing.position.set(0, 2.0, -18.5);
+        worldGroup.add(landing);
+
+        [-2.5, 2.5].forEach(rx => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 13.0), railMat);
+          rail.position.set(rx, 2.9, -9.0);
+          rail.rotation.x = 0.32;
+          worldGroup.add(rail);
+        });
+
+        colliders.push({ minX: -9.0, maxX: -2.6, minZ: -15.2, maxZ: -3.0 });
+        colliders.push({ minX: 2.6, maxX: 9.0, minZ: -15.2, maxZ: -3.0 });
+
+        // Каждые 15 пролётов спавнится Meld и красный пожарный рычаг
+        if (num % 15 === 0) {
+          activeDoor.isLocked = true;
+
+          const meldMass = new THREE.Mesh(
+            new THREE.BoxGeometry(5.0, 3.2, 1.4),
+            new THREE.MeshStandardMaterial({ color: 0x6b141a, roughness: 0.95 })
+          );
+          meldMass.position.set(0, 4.2, -16.2);
+          worldGroup.add(meldMass);
+          colliders.push({ minX: -2.6, maxX: 2.6, minZ: -17.0, maxZ: -15.4, isMeld: true });
+
+          const shelter = new THREE.Mesh(
+            new THREE.BoxGeometry(4.2, 3.2, 3.8),
+            new THREE.MeshStandardMaterial({ color: 0x1b4332, transparent: true, opacity: 0.55 })
+          );
+          shelter.position.set(5.8, 5.6, -18.5);
+          worldGroup.add(shelter);
+
+          const alarmBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.5, 0.7, 0.35),
+            new THREE.MeshBasicMaterial({ color: 0xff1744 })
+          );
+          alarmBox.position.set(-2.2, 5.3, -15.2);
+          worldGroup.add(alarmBox);
+
+          interactables.push({
+            mesh: alarmBox,
+            type: 'fire_alarm',
+            onActivate: () => {
+              SFX.rushRoar();
+              alarmBox.material.color.setHex(0xffd600);
+              showBanner('🚨 ПОЖАРНАЯ ТРЕВОГА! Бегите в зелёное укрытие справа (6 сек)!');
+              roomEntities.push({
+                type: 'fire_sprinklers',
+                timer: 6.0,
+                meld: meldMass
+              });
+            }
+          });
+          showBanner(' Проход зарос MELD! Дёрните красный пожарный рычаг слева!');
+        }
+
       } else if (floor === 'outdoors') {
         const path = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.04, roomL), new THREE.MeshStandardMaterial({ color: 0x546e7a }));
         path.position.set(0, 0.02, -roomL / 2 + 2);
@@ -1929,7 +2000,7 @@
               SFX.jumpscare();
               showBanner('💀 ДЖЕК (JACK)! Он был в шкафу!');
             } else {
-              showBanner('Вы спрятались в шкафу и смотрите через щели');
+              showBanner('Вы спрятались в шкаф.');
             }
           }
         } else if (lockerAnimState === 'exiting') {
@@ -1951,14 +2022,25 @@
             hidingLocker.rightPivot.rotation.y = 0;
             SFX.lockerClose();
             updateHeldHand();
-            showBanner('Вы вышли из шкафа');
+            showBanner('Вы вышли из шкафа.');
           }
         }
       }
       // 4. Обновление позиции камеры, дыхания в шкафу и передвижения
-      if (!isHiding && lockerAnimState === 'none') {
-        const targetH = isCrouching ? 0.9 : 1.7;
-        camera.position.y += (targetH - camera.position.y) * 0.18;
+            if (!isHiding && lockerAnimState === 'none') {
+        let floorOffset = 0;
+        if (currentFloor === 'stairwell' && !inLobby) {
+          if (camera.position.z <= -3.0 && camera.position.z >= -15.0) {
+            floorOffset = ((-3.0 - camera.position.z) / 12.0) * 4.0;
+          } else if (camera.position.z < -15.0) {
+            floorOffset = 4.0;
+          }
+          if (activeDoor && activeDoor.mesh && activeDoor.mesh.parent) {
+            activeDoor.mesh.parent.position.y = 4.0;
+          }
+        }
+        const targetH = floorOffset + (isCrouching ? 0.9 : 1.7);
+        camera.position.y += (targetH - camera.position.y) * 0.22;
       } else if (isHiding) {
         // Живое покачивание камеры при взгляде через щели шкафа
         camera.position.y = 1.65 + Math.sin(clock.elapsedTime * 2.4) * 0.018;
@@ -2273,6 +2355,20 @@
               triggerJumpscare('Dread', 'Путеводный Свет: Не задерживайтесь в одной комнате слишком долго — Dread приходит за теми, кто тянет время!', 0x263238);
             }
           }
+                  } else if (ent.type === 'fire_sprinklers') {
+            ent.timer -= dt;
+            if (ent.timer <= 0) {
+              ent.timer = 999;
+              SFX.holyGrenade();
+              if (camera.position.x > 3.6 && camera.position.z < -16.5) {
+                worldGroup.remove(ent.meld);
+                colliders = colliders.filter(c => !c.isMeld);
+                activeDoor.isLocked = false;
+                showBanner('🔥 Спринклеры выжгли MELD в пепел! Вы спаслись!');
+              } else {
+                triggerJumpscare('Fire Sprinklers', 'Ты умер из-за того что ты сгорел от Fire Splinkers... Удачи в другой раз!..', 0xff5722);
+              }
+            }
         });
       }
 
