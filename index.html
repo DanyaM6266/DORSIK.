@@ -3,30 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>DOORS 3D — GitHub Pages Edition</title>
-  <!-- Подключение Three.js, NippleJS и Supabase -->
-<script>
-  const cdnBase = 'https://' + 'cdn.jsdelivr.net/npm/';
-  const libs = [
-    'three@0.149.0/build/three.min.js',
-    'nipplejs@0.10.2/dist/nipplejs.min.js',
-    '@supabase/supabase-js@2/dist/umd/supabase.min.js'
-  ];
-  libs.forEach(tail => {
-    document.write('<script src="' + cdnBase + tail + '"><\/script>');
-  });
-</script>
+  <title>DOORS 3D — Full Edition</title>
+  <script>
+    const cdnBase = 'https://' + 'cdn.' + 'jsdelivr.net/npm/';
+    const libs = [
+      'three@0.149.0/build/three.min.js',
+      'nipplejs@0.10.2/dist/nipplejs.min.js',
+      '@supabase/supabase-js@2/dist/umd/supabase.min.js'
+    ];
+    libs.forEach(tail => {
+      document.write('<script src="' + cdnBase + tail + '"><\/script>');
+    });
+  </script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f5e6d3; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f5deb3; font-family: 'Segoe UI', Tahoma, sans-serif; touch-action: none; }
     canvas { display: block; width: 100vw; height: 100vh; }
     .hidden { display: none !important; }
 
-    /* Центральная точка-прицел */
+    /* Прицел */
     #crosshair {
       position: fixed; top: 50%; left: 50%; width: 7px; height: 7px;
       background: #ffffff; border-radius: 50%; transform: translate(-50%, -50%);
-      box-shadow: 0 0 6px rgba(0,0,0,0.9); pointer-events: none; z-index: 15;
+      box-shadow: 0 0 8px rgba(255, 220, 150, 0.85); pointer-events: none; z-index: 15;
+    }
+
+    /* Вспышка урона и скримера */
+    #fx-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 14;
+      background: radial-gradient(circle, transparent 45%, rgba(180, 0, 0, 0) 100%);
+      transition: background 0.15s;
     }
 
     /* Верхняя панель HUD */
@@ -36,29 +42,75 @@
     }
     .top-group { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
     .pill {
-      background: rgba(18, 13, 9, 0.85); border: 1px solid #6e4726;
-      padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; color: #f5deb3;
+      background: rgba(18, 13, 9, 0.88); border: 1px solid #6e4726;
+      padding: 8px 13px; border-radius: 20px; font-size: 13px; font-weight: 600; color: #f5deb3;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.65);
     }
     .icon-circle-btn {
-      width: 44px; height: 44px; border-radius: 50%; background: rgba(25, 17, 11, 0.9);
+      width: 42px; height: 42px; border-radius: 50%; background: rgba(25, 17, 11, 0.92);
       border: 2px solid #8b5a2b; color: #f5deb3; display: flex; align-items: center;
-      justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+      justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.65); font-size: 16px;
     }
-    .icon-circle-btn:active { transform: scale(0.93); background: #4a2e18; }
+    .icon-circle-btn:active { transform: scale(0.92); background: #4a2e18; }
+
+    /* Полоска здоровья */
+    #hp-bar-wrap {
+      width: 105px; height: 14px; background: #1c100a; border: 1px solid #8b5a2b;
+      border-radius: 10px; overflow: hidden; position: relative;
+    }
+    #hp-bar-fill {
+      width: 100%; height: 100%; background: linear-gradient(90deg, #b22222, #4caf50);
+      transition: width 0.25s;
+    }
+    #hp-text {
+      position: absolute; inset: 0; font-size: 10px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 1px 2px #000;
+    }
 
     /* Баннер уведомлений и таймера лифта */
     #status-banner {
       position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
-      background: rgba(20, 12, 8, 0.92); border: 1px solid #b8860b;
+      background: rgba(20, 12, 8, 0.95); border: 1px solid #b8860b;
       padding: 8px 18px; border-radius: 14px; font-size: 14px; font-weight: bold;
-      color: #ffd700; z-index: 20; text-align: center; pointer-events: none;
+      color: #ffd700; z-index: 25; text-align: center; pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.85);
     }
 
+    /* Взгляд из шкафа через жалюзи-щели */
+    #locker-slats-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 12;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(6, 3, 1, 0.96) 0px,
+        rgba(6, 3, 1, 0.96) 22px,
+        transparent 22px,
+        transparent 39px
+      );
+      box-shadow: inset 0 0 95px 38px rgba(0, 0, 0, 0.96);
+    }
+
+    /* Мини-игра сердцебиения в шкафу */
+    #heartbeat-box {
+      position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
+      width: 250px; padding: 10px; border-radius: 12px;
+      background: rgba(15, 5, 5, 0.92); border: 2px solid #ff3b3b;
+      text-align: center; z-index: 30;
+    }
+    #hb-track {
+      width: 100%; height: 14px; background: #2b0b0b; border-radius: 7px;
+      position: relative; margin-top: 6px; overflow: hidden;
+    }
+    #hb-zone {
+      position: absolute; left: 38%; width: 24%; height: 100%; background: rgba(76, 175, 80, 0.55);
+    }
+    #hb-cursor {
+      position: absolute; top: 0; left: 0%; width: 8px; height: 100%; background: #fff;
+    }
     /* Чат */
     #chat-box {
       position: fixed; top: 64px; left: 12px; width: 270px; height: 185px;
-      background: rgba(12, 9, 7, 0.88); border: 1px solid #6e4726; border-radius: 10px;
-      display: flex; flex-direction: column; z-index: 25; overflow: hidden;
+      background: rgba(12, 9, 7, 0.9); border: 1px solid #6e4726; border-radius: 10px;
+      display: flex; flex-direction: column; z-index: 22; overflow: hidden;
     }
     #chat-messages { flex: 1; overflow-y: auto; padding: 8px; font-size: 12px; line-height: 1.4; }
     #chat-input {
@@ -66,14 +118,15 @@
       color: #fff; padding: 8px; font-size: 13px; outline: none;
     }
 
-    /* Модальные окна (Ежедневный магазин и Предзабеговый магазин в лифте) */
+    /* Модальные окна магазинов */
     .modal-overlay {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.84);
       display: flex; align-items: center; justify-content: center; z-index: 40;
     }
     .shop-card {
-      position: relative; width: 92%; max-width: 420px; background: #1c130c;
-      border: 2px solid #9c6631; border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      position: relative; width: 92%; max-width: 450px; max-height: 82vh; overflow-y: auto;
+      background: #1c130c; border: 2px solid #9c6631; border-radius: 16px;
+      padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.9);
     }
     .close-x {
       position: absolute; top: 12px; right: 12px; width: 34px; height: 34px;
@@ -83,167 +136,148 @@
     .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .shop-item {
       background: #2a1c12; border: 1px solid #6e4726; border-radius: 10px;
-      padding: 10px; text-align: center; cursor: pointer;
+      padding: 10px; text-align: center; cursor: pointer; font-size: 13px;
     }
     .shop-item:active { background: #3f2a1b; }
 
-    /* Джойстик и кнопки действий внизу экрана */
+    /* Джойстик и кнопки действий */
     #joystick-zone {
-      position: fixed; bottom: 95px; left: 20px; width: 130px; height: 130px; z-index: 20;
+      position: fixed; bottom: 85px; left: 16px; width: 140px; height: 140px; z-index: 20;
     }
     #right-controls {
-      position: fixed; bottom: 95px; right: 20px; display: flex;
-      align-items: flex-end; gap: 12px; z-index: 20;
+      position: fixed; bottom: 85px; right: 16px; display: flex;
+      align-items: flex-end; gap: 10px; z-index: 20;
     }
     .context-btn {
-      width: 58px; height: 58px; border-radius: 50%; background: rgba(35, 24, 15, 0.92);
-      border: 2px solid #d4af37; color: #fff; display: flex; align-items: center;
-      justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+      width: 58px; height: 58px; border-radius: 50%; background: rgba(35, 24, 15, 0.94);
+      border: 2px solid #d4af37; color: #fff; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; cursor: pointer; font-size: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.7);
     }
-    /* Большая круглая кнопка приседания с человечком */
     #crouch-btn {
-      width: 76px; height: 76px; border-radius: 50%; background: rgba(30, 20, 12, 0.92);
-      border: 3px solid #a67038; color: #f5deb3; display: flex; align-items: center;
-      justify-content: center; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.7);
+      width: 68px; height: 68px; border-radius: 50%; background: rgba(30, 20, 12, 0.94);
+      border: 3px solid #a67038; color: #f5deb3; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; cursor: pointer; font-size: 11px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.8);
     }
     #crouch-btn.active { background: #7a4b22; border-color: #ffd700; }
 
-    /* Панель слотов строго внизу экрана (скрыта в лобби!) */
+    /* Панель слотов снизу экрана */
     #inventory-bar {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 8px; z-index: 25;
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 6px; z-index: 25;
     }
     .slot {
-      width: 52px; height: 52px; background: rgba(18, 13, 9, 0.88);
-      border: 2px solid #5e3d20; border-radius: 10px; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; font-size: 10px; color: #f5deb3;
-      text-align: center; cursor: pointer; position: relative;
+      width: 48px; height: 48px; background: rgba(18, 13, 9, 0.9);
+      border: 2px solid #5e3d20; border-radius: 10px; display: flex;
+      align-items: center; justify-content: center; font-size: 9px; color: #f5deb3;
+      text-align: center; cursor: pointer; position: relative; padding: 2px;
     }
-    .slot.active { border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.65); background: rgba(55, 38, 22, 0.95); }
-    .slot.slot-7 { border-color: #d4af37; background: rgba(45, 32, 12, 0.92); }
-    .slot-num { position: absolute; top: 2px; left: 5px; font-size: 9px; opacity: 0.6; }
+    .slot.active { border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.7); background: rgba(55, 38, 22, 0.95); }
+    .slot.slot-7 { border-color: #d4af37; background: rgba(45, 32, 12, 0.95); }
+    .slot-num { position: absolute; top: 2px; left: 4px; font-size: 8px; opacity: 0.65; }
 
-    /* Кат-сцена */
-    #cutscene-overlay {
-      position: fixed; inset: 0; background: #000; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 20px;
+    /* Кинематографичные полосы при 3D кат-сценах */
+    .cine-bar {
+      position: fixed; left: 0; right: 0; height: 54px; background: #000;
+      z-index: 45; transition: transform 0.4s; pointer-events: none;
     }
+    #cine-top { top: 0; transform: translateY(-100%); }
+    #cine-bottom { bottom: 0; transform: translateY(100%); }
+    .cine-active #cine-top, .cine-active #cine-bottom { transform: translateY(0); }
+    #cutscene-caption {
+      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
+      text-align: center; z-index: 46; pointer-events: none; width: 90%;
+    }
+    #cutscene-title { color: #ffd700; font-size: 20px; font-weight: bold; text-shadow: 0 2px 8px #000; }
+    #cutscene-sub { color: #eee; font-size: 13px; text-shadow: 0 1px 6px #000; margin-top: 4px; }
   </style>
 </head>
 <body>
   <div id="crosshair"></div>
+  <div id="fx-overlay"></div>
+  <div id="locker-slats-overlay" class="hidden"></div>
+
+  <!-- Кинематографичные полосы и титры 3D кат-сцен -->
+  <div id="cine-top" class="cine-bar"></div>
+  <div id="cine-bottom" class="cine-bar"></div>
+  <div id="cutscene-caption" class="hidden">
+    <div id="cutscene-title"></div>
+    <div id="cutscene-sub"></div>
+  </div>
 
   <!-- Верхняя панель -->
   <div id="top-bar">
     <div class="top-group">
       <div class="pill" id="location-pill">Лобби</div>
-      <div class="pill">Ручки: <span id="knobs-count">250</span></div>
+      <div class="pill">Ручки: <span id="knobs-count">500</span></div>
+      <div class="pill" style="display:flex;align-items:center;gap:6px;padding:6px 10px;">
+        <div id="hp-bar-wrap"><div id="hp-bar-fill"></div><div id="hp-text">100 HP</div></div>
+      </div>
     </div>
     <div class="top-group">
-      <!-- Круглая кнопка корзины ежедневного магазина (только в лобби) -->
-      <button id="lobby-shop-btn" class="icon-circle-btn" title="Магазин">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-        </svg>
-      </button>
-      <button id="chat-toggle-btn" class="icon-circle-btn" title="Чат">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-        </svg>
-      </button>
-      <button id="fullscreen-btn" class="icon-circle-btn" title="Полный экран">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-        </svg>
-      </button>
+      <button id="sound-toggle-btn" class="icon-circle-btn" title="Звук">🔊</button>
+      <button id="lobby-shop-btn" class="icon-circle-btn" title="Магазин">🛒</button>
+      <button id="chat-toggle-btn" class="icon-circle-btn" title="Чат">💬</button>
+      <button id="fullscreen-btn" class="icon-circle-btn" title="Полный экран">⛶</button>
     </div>
   </div>
 
   <div id="status-banner" class="hidden"></div>
 
-  <!-- Окно чата -->
+  <!-- Мини-игра дыхания в шкафу -->
+  <div id="heartbeat-box" class="hidden">
+    <div style="font-size:12px;color:#ff8080;font-weight:bold;">ФИГУРА РЯДОМ! Жмите экран в зелёной зоне!</div>
+    <div id="hb-track"><div id="hb-zone"></div><div id="hb-cursor"></div></div>
+  </div>
+
+  <!-- Чат -->
   <div id="chat-box" class="hidden">
     <div id="chat-messages"></div>
     <input type="text" id="chat-input" placeholder="Сообщение..." />
   </div>
 
-  <!-- Ежедневный магазин в лобби (закрывается на крестик сверху) -->
+  <!-- Ежедневный магазин -->
   <div id="daily-shop-modal" class="modal-overlay hidden">
     <div class="shop-card">
       <button class="close-x" id="close-daily-shop">✕</button>
       <h3>Ежедневный магазин</h3>
-      <p style="font-size:12px; opacity:0.8; margin-top:4px;" id="daily-shop-date"></p>
+      <p style="font-size:12px;opacity:0.8;margin-top:4px;" id="daily-shop-date"></p>
       <div class="shop-grid" id="daily-shop-items"></div>
     </div>
   </div>
 
-  <!-- Предзабеговый магазин в лифте перед отправкой на локацию -->
+  <!-- Предзабеговый магазин в лифте -->
   <div id="prerun-shop-modal" class="modal-overlay hidden">
     <div class="shop-card">
-      <h3>Магазин перед забегом (Лифт)</h3>
-      <p style="font-size:12px; opacity:0.8; margin-top:4px;">Закупитесь перед открытием дверей этажа</p>
+      <h3>Магазин в лифте</h3>
+      <p style="font-size:12px;opacity:0.8;margin-top:4px;">Закупитесь перед открытием дверей этажа</p>
       <div class="shop-grid" id="prerun-shop-items"></div>
-      <button id="prerun-ready-btn" style="width:100%; margin-top:14px; padding:12px; background:#5c3a1d; color:#ffd700; border:2px solid #d4af37; border-radius:10px; font-weight:bold; cursor:pointer;">
-        Готово — начать забег
-      </button>
+      <button id="prerun-ready-btn" style="width:100%;margin-top:14px;padding:12px;background:#5c3a1d;color:#ffd700;border:1px solid #d4af37;border-radius:10px;font-weight:bold;cursor:pointer;">Готово — начать забег</button>
     </div>
   </div>
 
-  <!-- Экран кат-сцены -->
-  <div id="cutscene-overlay" class="hidden">
-    <h2 id="cutscene-title" style="color:#ffd700; margin-bottom:10px;"></h2>
-    <p id="cutscene-sub" style="color:#ccc; font-size:15px;"></p>
+  <!-- Магазин Джеффа (52 дверь) -->
+  <div id="jeff-shop-modal" class="modal-overlay hidden">
+    <div class="shop-card">
+      <button class="close-x" id="close-jeff-shop">✕</button>
+      <h3>🎵 Магазин Джеффа (Комната 0052)</h3>
+      <p style="font-size:12px;opacity:0.8;margin-top:4px;">El Goblino и Bob наблюдают за вами...</p>
+      <div class="shop-grid" id="jeff-shop-items"></div>
+    </div>
   </div>
 
-  <!-- Джойстик -->
+  <!-- Управление -->
   <div id="joystick-zone"></div>
-
-  <!-- Кнопки справа внизу -->
   <div id="right-controls">
-    <!-- Кнопка переключения света (фонарик/зажигалка) -->
-    <button id="light-toggle-btn" class="context-btn hidden" title="Вкл/Выкл свет">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffd700" stroke-width="2">
-        <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
-      </svg>
-    </button>
-
-    <!-- Кнопка подбора предмета (иконка руки) -->
-    <button id="grab-btn" class="context-btn hidden" title="Взять">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
-        <path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/>
-        <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
-      </svg>
-    </button>
-
-    <!-- Круглая кнопка ключа у запертой двери -->
-    <button id="unlock-btn" class="context-btn hidden" title="Открыть ключом">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffd700" stroke-width="2.2">
-        <circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6M15.5 7.5l3 3"/>
-      </svg>
-    </button>
-
-    <!-- Кнопка шкафа (человечек слева от шкафа открывает его) -->
-    <button id="locker-btn" class="context-btn hidden" title="Шкаф">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
-        <rect x="13" y="3" width="8" height="18" rx="1"/>
-        <circle cx="6" cy="7" r="2.2" fill="#fff"/>
-        <rect x="4" y="10" width="4" height="6" rx="1" fill="#fff"/>
-        <path d="M8 11l5 1"/>
-      </svg>
-    </button>
-
-    <!-- Большая круглая кнопка приседания с квадратным человечком -->
-    <button id="crouch-btn" title="Присесть">
-      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#f5deb3" stroke-width="2">
-        <circle cx="12" cy="6" r="2.5" fill="#f5deb3"/>
-        <rect x="9" y="9.5" width="6" height="5.5" rx="1" fill="#f5deb3"/>
-        <path d="M9 15l-2 4h3M15 15l2 4h-3" stroke-width="2.4"/>
-      </svg>
-    </button>
+    <button id="use-item-btn" class="context-btn hidden" title="Использовать предмет">🔥<span>Юзать</span></button>
+    <button id="grab-btn" class="context-btn hidden" title="Взять">✋<span>Взять</span></button>
+    <button id="unlock-btn" class="context-btn hidden" title="Открыть дверь">🔑<span>Дверь</span></button>
+    <button id="locker-btn" class="context-btn hidden" title="Шкаф">🚪<span>Шкаф</span></button>
+    <button id="crouch-btn" title="Присесть">🧎<span>Присед</span></button>
   </div>
 
-  <!-- Нижняя панель слотов (строго скрыта в лобби!) -->
+  <!-- Нижняя панель слотов -->
   <div id="inventory-bar" class="hidden">
     <div class="slot" data-slot="0"><span class="slot-num">1</span><span class="slot-lbl"></span></div>
     <div class="slot" data-slot="1"><span class="slot-num">2</span><span class="slot-lbl"></span></div>
@@ -251,18 +285,215 @@
     <div class="slot" data-slot="3"><span class="slot-num">4</span><span class="slot-lbl"></span></div>
     <div class="slot" data-slot="4"><span class="slot-num">5</span><span class="slot-lbl"></span></div>
     <div class="slot" data-slot="5"><span class="slot-num">6</span><span class="slot-lbl"></span></div>
-    <!-- Отдельный 7-й слот для ключей и книг Библиотеки -->
     <div class="slot slot-7 hidden" id="slot-7"><span class="slot-num">7</span><span class="slot-lbl"></span></div>
   </div>
-  <script>
-    // === 1. НАСТРОЙКА THREE.JS И ПРАВИЛЬНЫХ ПРОПОРЦИЙ ===
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x070504, 0.032);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 120);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+  <!-- Экран смерти / Путеводный Свет -->
+  <div id="death-modal" class="modal-overlay hidden" style="background:rgba(4,12,24,0.95);z-index:60;">
+    <div class="shop-card" style="border-color:#4fc3f7;background:#071526;text-align:center;">
+      <h2 id="death-title" style="color:#4fc3f7;margin-bottom:8px;">Вы погибли...</h2>
+      <p id="death-tip" style="font-size:13px;line-height:1.5;color:#cde8ff;margin-bottom:16px;"></p>
+      <button id="revive-lobby-btn" style="width:100%;padding:12px;background:#0d47a1;color:#fff;border:1px solid #4fc3f7;border-radius:10px;font-weight:bold;cursor:pointer;">
+        Вернуться в Лобби
+      </button>
+    </div>
+  </div>
+  <script>
+    // === 0. ПОЛНЫЙ ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API) ===
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let actx = null;
+    let soundMuted = false;
+    let guidingMusicTimer = null;
+
+    function ensureAudio() {
+      if (!actx) actx = new AudioCtx();
+      if (actx.state === 'suspended') actx.resume();
+    }
+
+    window.addEventListener('pointerdown', ensureAudio, { once: true });
+    window.addEventListener('keydown', ensureAudio, { once: true });
+
+    document.getElementById('sound-toggle-btn').onclick = () => {
+      ensureAudio();
+      soundMuted = !soundMuted;
+      document.getElementById('sound-toggle-btn').textContent = soundMuted ? '🔇' : '🔊';
+      if (soundMuted) stopGuidingMusic();
+    };
+
+    function playTone(freq, type, dur, vol = 0.15, slideTo = null, delay = 0) {
+      if (soundMuted) return;
+      ensureAudio();
+      const t = actx.currentTime + delay;
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(actx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+
+    function playNoise(dur, vol = 0.2, filterFreq = 800, filterType = 'bandpass', delay = 0) {
+      if (soundMuted) return;
+      ensureAudio();
+      const t = actx.currentTime + delay;
+      const bufSize = Math.floor(actx.sampleRate * dur);
+      const buf = actx.createBuffer(1, bufSize, actx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = actx.createBufferSource();
+      src.buffer = buf;
+      const filter = actx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(filterFreq, t);
+      const gain = actx.createGain();
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(actx.destination);
+      src.start(t);
+    }
+
+    const SFX = {
+      click: () => playTone(620, 'triangle', 0.07, 0.12, 880),
+      buy: () => {
+        playTone(987, 'sine', 0.12, 0.16, null, 0);
+        playTone(1318, 'sine', 0.22, 0.18, null, 0.09);
+      },
+      error: () => playTone(160, 'sawtooth', 0.18, 0.15, 110),
+      pickup: () => {
+        playTone(520, 'sine', 0.09, 0.15, 780, 0);
+        playTone(880, 'triangle', 0.12, 0.12, 1040, 0.06);
+      },
+      step: (crouch) => {
+        playNoise(0.06, crouch ? 0.04 : 0.09, crouch ? 260 : 420, 'lowpass');
+        playTone(crouch ? 75 : 95, 'sine', 0.05, crouch ? 0.05 : 0.1, 45);
+      },
+      lighter: () => {
+        playNoise(0.05, 0.18, 3200, 'highpass');
+        playNoise(0.18, 0.12, 900, 'bandpass', 0.04);
+      },
+      flashlight: () => playTone(1400, 'square', 0.03, 0.12, 600),
+      eat: () => {
+        playNoise(0.08, 0.15, 1400, 'bandpass', 0);
+        playNoise(0.08, 0.15, 1600, 'bandpass', 0.11);
+      },
+      drink: () => {
+        playTone(300, 'sine', 0.12, 0.15, 550, 0);
+        playTone(340, 'sine', 0.12, 0.15, 620, 0.14);
+      },
+      lockerOpen: () => {
+        playTone(210, 'sawtooth', 0.25, 0.14, 145);
+        playNoise(0.15, 0.14, 500, 'lowpass', 0.12);
+      },
+      lockerClose: () => {
+        playNoise(0.14, 0.25, 320, 'lowpass');
+        playTone(110, 'triangle', 0.16, 0.22, 55);
+      },
+      doorOpen: () => {
+        playTone(190, 'sawtooth', 0.32, 0.14, 280);
+        playNoise(0.12, 0.16, 650, 'bandpass');
+      },
+      unlock: () => {
+        playTone(1100, 'triangle', 0.06, 0.16, 1500, 0);
+        playTone(1500, 'triangle', 0.08, 0.18, 1900, 0.08);
+      },
+      elevatorTick: () => playTone(880, 'sine', 0.05, 0.12),
+      elevatorDing: () => {
+        playTone(1046.5, 'sine', 0.5, 0.22, null, 0);
+        playTone(1318.5, 'sine', 0.7, 0.2, null, 0.18);
+      },
+      flicker: () => {
+        playNoise(0.12, 0.22, 2400, 'bandpass');
+        playTone(120, 'sawtooth', 0.14, 0.16, 60);
+      },
+      rushRoar: () => {
+        playTone(65, 'sawtooth', 1.4, 0.28, 38);
+        playNoise(1.4, 0.32, 350, 'lowpass');
+      },
+      screechPsst: () => {
+        playNoise(0.28, 0.28, 4500, 'highpass');
+        playTone(2200, 'sine', 0.16, 0.12, 3100);
+      },
+      heartbeat: () => {
+        playTone(68, 'sine', 0.11, 0.28, 38, 0);
+        playTone(58, 'sine', 0.14, 0.22, 34, 0.15);
+      },
+      crucifix: () => {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, idx) => {
+          playTone(n, 'sine', 0.9, 0.2, null, idx * 0.08);
+          playTone(n * 0.5, 'triangle', 1.0, 0.15, null, idx * 0.08);
+        });
+      },
+      holyGrenade: () => {
+        playTone(880, 'sine', 0.4, 0.2, 1760, 0);
+        playNoise(0.9, 0.4, 280, 'lowpass', 0.35);
+        playTone(90, 'sawtooth', 0.8, 0.35, 28, 0.35);
+      },
+      bossRoar: () => {
+        playTone(82, 'sawtooth', 1.1, 0.32, 42);
+        playTone(115, 'square', 0.9, 0.22, 55, 0.05);
+        playNoise(1.0, 0.28, 420, 'bandpass');
+      },
+      jumpscare: () => {
+        if (soundMuted) return;
+        ensureAudio();
+        playNoise(0.85, 0.55, 1600, 'bandpass');
+        playTone(145, 'sawtooth', 0.8, 0.45, 48);
+        playTone(666, 'square', 0.65, 0.35, 190);
+        playTone(1240, 'sawtooth', 0.55, 0.32, 310);
+      }
+    };
+
+    // Музыка Путеводного Света (Guiding Light Theme) для экрана смерти
+    function startGuidingMusic() {
+      stopGuidingMusic();
+      if (soundMuted) return;
+      ensureAudio();
+      // Нежный арфовый перебор в духе оригинального DOORS (Cmaj9 -> Am9 -> Fmaj7 -> G6)
+      const chords = [
+        [523.25, 659.25, 783.99, 987.77, 1174.66],
+        [440.00, 523.25, 659.25, 783.99, 987.77],
+        [349.23, 440.00, 523.25, 659.25, 783.99],
+        [392.00, 493.88, 587.33, 659.25, 783.99]
+      ];
+      let step = 0;
+      const playStep = () => {
+        if (soundMuted) return;
+        const chord = chords[Math.floor(step / 5) % chords.length];
+        const freq = chord[step % chord.length];
+        playTone(freq, 'sine', 1.4, 0.13);
+        playTone(freq * 0.5, 'triangle', 1.6, 0.07);
+        step++;
+      };
+      playStep();
+      guidingMusicTimer = setInterval(playStep, 340);
+    }
+
+    function stopGuidingMusic() {
+      if (guidingMusicTimer) {
+        clearInterval(guidingMusicTimer);
+        guidingMusicTimer = null;
+      }
+    }
+    // === 1. НАСТРОЙКА THREE.JS И КРАСИВОГО ОСВЕЩЕНИЯ ===
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0705);
+    scene.fog = new THREE.FogExp2(0x0a0705, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.08, 140);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
     document.body.appendChild(renderer.domElement);
 
     window.addEventListener('resize', () => {
@@ -271,22 +502,29 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+    // Объёмное освещение: тёплый потолок + глубокий пол + фоновый свет + фонарь игрока
+    const hemiLight = new THREE.HemisphereLight(0xffdfb0, 0x2b1a10, 0.85);
+    scene.add(hemiLight);
+
+    const ambientLight = new THREE.AmbientLight(0xffe6cc, 0.35);
     scene.add(ambientLight);
 
-    const playerLight = new THREE.PointLight(0xffdfa8, 0, 18);
+    const playerLight = new THREE.PointLight(0xffd28a, 0, 22, 1.4);
     camera.add(playerLight);
+
+    // Слабая подсветка вокруг глаз, чтобы в тёмных комнатах не было слепого чёрного экрана
+    const eyeFillLight = new THREE.PointLight(0x88aaff, 0.28, 7);
+    camera.add(eyeFillLight);
     scene.add(camera);
 
-    // === 2. 3D-МОДЕЛЬ ТЕЛА, РУК И НОГ ОТ ПЕРВОГО ЛИЦА ===
-    // Руки опущены вниз вдоль корпуса и видны только при взгляде вниз или при экипировке предмета
+    // === 2. 3D-МОДЕЛЬ ТЕЛА И ДВУХ РУК ОТ ПЕРВОГО ЛИЦА ===
     const bodyRig = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d });
-    const torsoMat = new THREE.MeshStandardMaterial({ color: 0x2b547e });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e242b });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+    const torsoMat = new THREE.MeshStandardMaterial({ color: 0x2b547e, roughness: 0.8 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.8 });
 
     const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.28), torsoMat);
-    torsoMesh.position.set(0, -0.58, -0.05);
+    torsoMesh.position.set(0, -0.58, 0.05);
     bodyRig.add(torsoMesh);
 
     const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), legMat);
@@ -297,38 +535,84 @@
     rightLeg.position.set(0.15, -1.2, -0.05);
     bodyRig.add(rightLeg);
 
-    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), skinMat);
-    leftArm.position.set(-0.38, -0.58, -0.05);
-    bodyRig.add(leftArm);
+    // Левая и правая руки прикреплены к камере (для анимации шкафа и предметов)
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.16), skinMat);
+    leftArm.position.set(-0.36, -0.52, -0.22);
+    camera.add(leftArm);
 
-    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), skinMat);
-    rightArm.position.set(0.38, -0.58, -0.05);
-    bodyRig.add(rightArm);
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.16), skinMat);
+    rightArm.position.set(0.36, -0.52, -0.22);
+    camera.add(rightArm);
 
     const heldProp = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8),
-      new THREE.MeshStandardMaterial({ color: 0x222222 })
+      new THREE.CylinderGeometry(0.04, 0.04, 0.28, 10),
+      new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.6, roughness: 0.3 })
     );
     heldProp.rotation.x = Math.PI / 2;
-    heldProp.position.set(0, -0.25, -0.18);
+    heldProp.position.set(0, -0.26, -0.16);
     heldProp.visible = false;
     rightArm.add(heldProp);
 
     scene.add(bodyRig);
 
-    // === 3. СОСТОЯНИЕ ИГРОКА И СТРОГАЯ ЛОГИКА СЛОТОВ ===
-    let knobs = 250;
+    // === 3. СОСТОЯНИЕ ИГРОКА И ВСЕ ПРЕДМЕТЫ ОРИГИНАЛЬНОГО DOORS ===
+    let knobs = 500;
+    let playerHp = 100;
     let inLobby = true;
     let currentFloor = 'lobby';
     let currentRoomNum = 0;
     let isCrouching = false;
     let isHiding = false;
+    let hidingLocker = null;
+    let lockerAnimState = 'none'; // 'entering', 'exiting', 'none'
+    let lockerAnimProgress = 0;
     let lightOn = false;
+    let speedBoostTimer = 0;
+    let activeCutscene = null;
+    let activeJumpscare = null;
 
-    // Стартовый инвентарь строго пуст!
     const inventory = [null, null, null, null, null, null];
     let equippedSlot = null;
-    let slot7Item = null; // Отдельный 7-й слот для ключей и книг
+    let slot7Item = null;
+
+    // Полный каталог всех предметов из DOORS
+    const ALL_ITEMS = [
+      { id: 'lighter', label: '🔥 Зажигалка', price: 30, isLightSource: true, color: 0xff9800, power: 1.8 },
+      { id: 'flashlight', label: '🔦 Фонарик', price: 60, isLightSource: true, color: 0xfff5cc, power: 3.2 },
+      { id: 'shakelight', label: '⚡ Бесконечный Фонарь', price: 80, isLightSource: true, color: 0x80ff80, power: 2.6 },
+      { id: 'candle', label: '🕯️ Свеча', price: 40, isLightSource: true, color: 0x80d8ff, power: 1.5 },
+      { id: 'glowstick', label: '🧪 Светящаяся палочка', price: 25, isLightSource: true, color: 0x00ff88, power: 1.6 },
+      { id: 'laser', label: '🔴 Лазерная указка', price: 45, isLightSource: true, color: 0xff1744, power: 2.0 },
+      { id: 'vitamins', label: '💊 Витамины', price: 50, consumable: true },
+      { id: 'smoothie', label: '🥤 Смузи света', price: 70, consumable: true },
+      { id: 'lockpick', label: '🗝️ Отмычки', price: 45, tool: true },
+      { id: 'skeleton_key', label: '💀 Скелетный ключ', price: 150, tool: true },
+      { id: 'crucifix', label: '✝️ Распятие', price: 120, protective: true },
+      { id: 'holy_grenade', label: '💣 Святая граната', price: 180, consumable: true },
+      { id: 'shears', label: '✂️ Ножницы', price: 65, tool: true },
+      { id: 'nvcs', label: '📟 Сканер NVCS-3000', price: 200, isLightSource: true, color: 0x00e676, power: 2.8 },
+      { id: 'cheese', label: '🧀 Сыр', price: 20, consumable: true },
+      { id: 'bread', label: '🍞 Хлеб', price: 20, consumable: true }
+    ];
+    let b_t = null;
+    function showBanner(msg) {
+      const b = document.getElementById('status-banner');
+      b.textContent = msg;
+      b.classList.remove('hidden');
+      clearTimeout(b_t);
+      b_t = setTimeout(() => b.classList.add('hidden'), 3200);
+    }
+
+    function updateHp(delta) {
+      playerHp = Math.max(0, Math.min(100, playerHp + delta));
+      document.getElementById('hp-bar-fill').style.width = playerHp + '%';
+      document.getElementById('hp-text').textContent = playerHp + ' HP';
+      if (delta < 0) {
+        const fx = document.getElementById('fx-overlay');
+        fx.style.background = 'radial-gradient(circle, transparent 35%, rgba(220, 0, 0, 0.75) 100%)';
+        setTimeout(() => fx.style.background = 'radial-gradient(circle, transparent 45%, rgba(180, 0, 0, 0) 100%)', 280);
+      }
+    }
 
     function addItemToSlots(item) {
       if (item.isSlot7) {
@@ -370,62 +654,125 @@
 
     function updateHeldHand() {
       const item = equippedSlot !== null ? inventory[equippedSlot] : null;
-      const lightBtn = document.getElementById('light-toggle-btn');
+      const useBtn = document.getElementById('use-item-btn');
+
+      if (lockerAnimState !== 'none') return;
 
       if (!item) {
-        // Руки опущены вниз вдоль корпуса
-        rightArm.position.set(0.38, -0.58, -0.05);
-        rightArm.rotation.x = 0;
+        rightArm.position.set(0.36, -0.52, -0.22);
+        rightArm.rotation.set(0, 0, 0);
         heldProp.visible = false;
         lightOn = false;
         playerLight.intensity = 0;
-        lightBtn.classList.add('hidden');
+        useBtn.classList.add('hidden');
         return;
       }
 
-      // Рука поднимается в поле зрения только когда предмет взят в слот
-      rightArm.position.set(0.32, -0.25, -0.35);
-      rightArm.rotation.x = 1.15;
+      // Рука с предметом поднимается в кадр
+      rightArm.position.set(0.26, -0.28, -0.36);
+      rightArm.rotation.set(1.15, 0, 0);
       heldProp.visible = true;
+      heldProp.material.color.setHex(item.color || 0xd4af37);
+      useBtn.classList.remove('hidden');
 
       if (item.isLightSource) {
-        lightBtn.classList.remove('hidden');
-        playerLight.intensity = lightOn ? (item.id === 'flashlight' ? 2.6 : 1.4) : 0;
+        useBtn.innerHTML = (lightOn ? '🔅' : '🔥') + '<span>Свет</span>';
+        playerLight.color.setHex(item.color || 0xffd28a);
+        playerLight.intensity = lightOn ? (item.power || 2.0) : 0;
+      } else if (item.consumable) {
+        useBtn.innerHTML = '⚡<span>Юзать</span>';
+        lightOn = false;
+        playerLight.intensity = 0;
+      } else if (item.protective) {
+        useBtn.innerHTML = '✝️<span>Щит</span>';
+        lightOn = false;
+        playerLight.intensity = 0;
       } else {
-        lightBtn.classList.add('hidden');
+        useBtn.innerHTML = '🗝️<span>Юзать</span>';
         lightOn = false;
         playerLight.intensity = 0;
       }
     }
 
-    // Клики по слотам строго по правилам DOORS
+    // Клики по слотам
     document.querySelectorAll('#inventory-bar .slot[data-slot]').forEach(el => {
       el.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
+        SFX.click();
         const idx = parseInt(el.dataset.slot, 10);
-        // 1. Пустой слот -> ничего не происходит, текущий предмет не убирается
         if (!inventory[idx]) return;
-        // 3. Повторное нажатие на активный слот -> убирает предмет из рук
-        if (equippedSlot === idx) {
-          equippedSlot = null;
-        } else {
-          // 2. Нажатие на слот с предметом -> берёт предмет в руки
-          equippedSlot = idx;
-          lightOn = false;
-        }
+        equippedSlot = (equippedSlot === idx) ? null : idx;
+        lightOn = false;
         renderSlots();
       });
     });
 
-    document.getElementById('light-toggle-btn').onclick = () => {
-      lightOn = !lightOn;
-      updateHeldHand();
+    // Кнопка использования активного предмета в руке
+    document.getElementById('use-item-btn').onclick = () => {
+      if (equippedSlot === null) return;
+      const item = inventory[equippedSlot];
+      if (!item) return;
+
+      if (item.isLightSource) {
+        lightOn = !lightOn;
+        if (item.id === 'lighter' || item.id === 'candle') SFX.lighter();
+        else SFX.flashlight();
+        updateHeldHand();
+        return;
+      }
+
+      if (item.id === 'vitamins') {
+        SFX.drink();
+        speedBoostTimer = 6.0;
+        updateHp(25);
+        showBanner('💊 Витамины: скорость +50% и +25 HP!');
+        inventory[equippedSlot] = null;
+        equippedSlot = null;
+        renderSlots();
+      } else if (item.id === 'smoothie') {
+        SFX.drink();
+        updateHp(40);
+        showBanner('🥤 Смузи света: восстановлено 40 HP!');
+        inventory[equippedSlot] = null;
+        equippedSlot = null;
+        renderSlots();
+      } else if (item.id === 'cheese' || item.id === 'bread') {
+        SFX.eat();
+        updateHp(15);
+        showBanner(item.label + ': +15 HP!');
+        inventory[equippedSlot] = null;
+        equippedSlot = null;
+        renderSlots();
+      } else if (item.id === 'holy_grenade') {
+        SFX.holyGrenade();
+        showBanner('💣 СВЯТАЯ ГРАНАТА! Все сущности в комнате уничтожены!');
+        clearRoomEntities();
+        inventory[equippedSlot] = null;
+        equippedSlot = null;
+        renderSlots();
+      } else if (item.id === 'lockpick' || item.id === 'skeleton_key' || item.id === 'shears') {
+        if (activeDoor && activeDoor.isLocked) {
+          SFX.unlock();
+          activeDoor.isLocked = false;
+          showBanner(item.label + ': замок вскрыт!');
+          if (item.id === 'lockpick') {
+            inventory[equippedSlot] = null;
+            equippedSlot = null;
+            renderSlots();
+          }
+        } else {
+          SFX.error();
+          showBanner('Подойдите к запертой двери или решётке!');
+        }
+      } else if (item.id === 'crucifix') {
+        SFX.crucifix();
+        showBanner('✝️ Распятие готово изгнать любую сущность!');
+      }
     };
-  </script>
-  <script>
-    // === 4. ПОДКЛЮЧЕНИЕ SUPABASE REALTIME (ВСТАВЬТЕ СВОИ КЛЮЧИ НИЖЕ) ===
-    const SUPABASE_URL = 'https://hqtfisueafrznuuiejye.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_p6tFUHGZP7PoEwlsXOIYpg_HMRJu4w8';
+
+    // === 4. ПОДКЛЮЧЕНИЕ SUPABASE REALTIME ===
+    const SUPABASE_URL = 'https://' + 'hqtisuaafrmnutojyo.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_q6tFUHG2P7PoEwlsXOTYpg_WRJu4w8I';
 
     let supabaseClient = null;
     let realtimeChannel = null;
@@ -433,7 +780,7 @@
     const otherPlayers = {};
 
     function initSupabase() {
-      if (!SUPABASE_URL.startsWith('http')) return;
+      if (typeof supabase === 'undefined' || !SUPABASE_URL.startsWith('http')) return;
       supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       realtimeChannel = supabaseClient.channel('doors-realtime-room', {
         config: { broadcast: { self: false } }
@@ -467,6 +814,7 @@
     }
 
     document.getElementById('chat-toggle-btn').onclick = () => {
+      SFX.click();
       document.getElementById('chat-box').classList.toggle('hidden');
     };
     document.getElementById('chat-input').addEventListener('keydown', (e) => {
@@ -479,17 +827,7 @@
         e.target.value = '';
       }
     });
-
-    // === 5. ЕЖЕДНЕВНЫЙ МАГАЗИН В ЛОББИ И ПРЕДЗАБЕГОВЫЙ МАГАЗИН В ЛИФТЕ ===
-    const ALL_SHOP_POOL = [
-      { id: 'lighter', label: '🔥 Зажигалка', price: 30, isLightSource: true },
-      { id: 'flashlight', label: '🔦 Фонарик', price: 60, isLightSource: true },
-      { id: 'vitamins', label: '💊 Витамины', price: 50, isLightSource: false },
-      { id: 'lockpick', label: '🗝️ Отмычки', price: 45, isLightSource: false },
-      { id: 'candle', label: '🕯️ Свеча', price: 40, isLightSource: true },
-      { id: 'crucifix', label: '✝️ Крест', price: 120, isLightSource: false }
-    ];
-
+    // === 5. МАГАЗИНЫ (ЕЖЕДНЕВНЫЙ, В ЛИФТЕ И МАГАЗИН ДЖЕФФА НА 52 ДВЕРИ) ===
     function buildDailyShop() {
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('daily-shop-date').textContent = `Обновление ассортимента: ${today}`;
@@ -497,8 +835,8 @@
       const container = document.getElementById('daily-shop-items');
       container.innerHTML = '';
 
-      for (let i = 0; i < 4; i++) {
-        const item = ALL_SHOP_POOL[(seed + i) % ALL_SHOP_POOL.length];
+      for (let i = 0; i < 6; i++) {
+        const item = ALL_ITEMS[(seed + i * 2) % ALL_ITEMS.length];
         const card = document.createElement('div');
         card.className = 'shop-item';
         card.innerHTML = `<div>${item.label}</div><div style="color:#ffd700;margin-top:4px;">${item.price} Ручек</div>`;
@@ -510,7 +848,20 @@
     function buildPreRunShop() {
       const container = document.getElementById('prerun-shop-items');
       container.innerHTML = '';
-      ALL_SHOP_POOL.slice(0, 4).forEach(item => {
+      ALL_ITEMS.slice(0, 8).forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `<div>${item.label}</div><div style="color:#ffd700;margin-top:4px;">${item.price} Ручек</div>`;
+        card.onclick = () => buyShopItem(item);
+        container.appendChild(card);
+      });
+    }
+
+    function buildJeffShop() {
+      const container = document.getElementById('jeff-shop-items');
+      container.innerHTML = '';
+      const jeffPool = ALL_ITEMS.filter(x => ['crucifix', 'skeleton_key', 'vitamins', 'flashlight', 'lockpick', 'holy_grenade', 'nvcs', 'shears'].includes(x.id));
+      jeffPool.forEach(item => {
         const card = document.createElement('div');
         card.className = 'shop-item';
         card.innerHTML = `<div>${item.label}</div><div style="color:#ffd700;margin-top:4px;">${item.price} Ручек</div>`;
@@ -521,37 +872,46 @@
 
     function buyShopItem(item) {
       if (knobs < item.price) {
+        SFX.error();
         showBanner('Недостаточно Ручек!');
         return;
       }
       if (addItemToSlots({ ...item })) {
+        SFX.buy();
         knobs -= item.price;
         document.getElementById('knobs-count').textContent = knobs;
-        showBanner(`Куплено: ${item.label}`);
+        showBanner(`Куплено: ${item.label}!`);
       } else {
+        SFX.error();
         showBanner('Все 6 слотов заполнены!');
       }
     }
 
     document.getElementById('lobby-shop-btn').onclick = () => {
+      SFX.click();
       buildDailyShop();
       document.getElementById('daily-shop-modal').classList.remove('hidden');
     };
     document.getElementById('close-daily-shop').onclick = () => {
+      SFX.click();
       document.getElementById('daily-shop-modal').classList.add('hidden');
     };
+    document.getElementById('close-jeff-shop').onclick = () => {
+      SFX.click();
+      document.getElementById('jeff-shop-modal').classList.add('hidden');
+    };
 
-    // === 6. 3D-ЛОББИ С 6 ОТДЕЛЬНЫМИ КАБИНАМИ ЛИФТОВ И ТАЙМЕРОМ 5 СЕКУНД ===
+    // === 6. КРАСИВОЕ 3D ЛОББИ С 6 ОТКРЫТЫМИ КАБИНАМИ ЛИФТОВ ===
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
     const ELEVATORS = [
-      { id: 'hotel', name: 'ОТЕЛЬ (100)', x: -10, z: -8 },
-      { id: 'mines', name: 'ШАХТЫ (100)', x: -6, z: -8 },
-      { id: 'rooms', name: 'АРХИВЫ (1300 A-Z)', x: -2, z: -8 },
-      { id: 'backdoor', name: 'ЧЁРНЫЙ ХОД (50)', x: 2, z: -8 },
-      { id: 'stairwell', name: 'ЛЕСТНИЦА (50)', x: 6, z: -8 },
-      { id: 'outdoors', name: 'УЛИЦА (36)', x: 10, z: -8 }
+      { id: 'hotel', name: 'ОТЕЛЬ (100)', x: -10, z: -7, color: 0xd4af37 },
+      { id: 'mines', name: 'ШАХТЫ (100)', x: -6, z: -7, color: 0x8d6e63 },
+      { id: 'rooms', name: 'АРХИВЫ (A-1000)', x: -2, z: -7, color: 0x4fc3f7 },
+      { id: 'backdoor', name: 'ЧЁРНЫЙ ХОД (50)', x: 2, z: -7, color: 0xff5252 },
+      { id: 'stairwell', name: 'ЛЕСТНИЦА (50)', x: 6, z: -7, color: 0xffb74d },
+      { id: 'outdoors', name: 'УЛИЦА (36)', x: 10, z: -7, color: 0x81c784 }
     ];
 
     let elevatorZoneBoxes = [];
@@ -564,7 +924,7 @@
       const ctx = c.getContext('2d');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 128);
       ctx.strokeStyle = fg; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 504, 120);
-      ctx.fillStyle = fg; ctx.font = 'bold 42px sans-serif';
+      ctx.fillStyle = fg; ctx.font = 'bold 38px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(text, 256, 64);
       return new THREE.CanvasTexture(c);
@@ -573,68 +933,154 @@
     function buildLobby() {
       inLobby = true;
       currentFloor = 'lobby';
+      activeCutscene = null;
+      activeJumpscare = null;
+      isHiding = false;
+      hidingLocker = null;
+      lockerAnimState = 'none';
+      document.getElementById('locker-slats-overlay').classList.add('hidden');
+      document.getElementById('heartbeat-box').classList.add('hidden');
+      document.body.classList.remove('cine-active');
+      document.getElementById('cutscene-caption').classList.add('hidden');
+
       worldGroup.clear();
       elevatorZoneBoxes = [];
-      document.getElementById('location-pill').textContent = 'Лобби';
+      scene.background = new THREE.Color(0x140c07);
+      scene.fog = new THREE.FogExp2(0x140c07, 0.018);
+
+      document.getElementById('location-pill').textContent = 'Лобби Отеля';
       document.getElementById('lobby-shop-btn').classList.remove('hidden');
+      document.getElementById('grab-btn').classList.add('hidden');
+      document.getElementById('unlock-btn').classList.add('hidden');
+      document.getElementById('locker-btn').classList.add('hidden');
       renderSlots();
 
+      // Тёплая люстра лобби
+      const lobbyLight = new THREE.PointLight(0xffcf87, 2.2, 36);
+      lobbyLight.position.set(0, 5.5, -1);
+      worldGroup.add(lobbyLight);
+
+      // Паркетный пол и красная ковровая дорожка
       const floor = new THREE.Mesh(
-        new THREE.BoxGeometry(28, 0.5, 24),
-        new THREE.MeshStandardMaterial({ color: 0x3b1f12 })
+        new THREE.BoxGeometry(30, 0.5, 24),
+        new THREE.MeshStandardMaterial({ color: 0x4a2815, roughness: 0.6 })
       );
-      floor.position.set(0, -0.25, -2);
+      floor.position.set(0, -0.25, 0);
       worldGroup.add(floor);
 
-      const backWall = new THREE.Mesh(
-        new THREE.BoxGeometry(28, 6, 0.5),
-        new THREE.MeshStandardMaterial({ color: 0x241309 })
+      const carpet = new THREE.Mesh(
+        new THREE.BoxGeometry(24, 0.04, 5),
+        new THREE.MeshStandardMaterial({ color: 0x7b1818, roughness: 0.9 })
       );
-      backWall.position.set(0, 3, -10.5);
+      carpet.position.set(0, 0.02, -3.5);
+      worldGroup.add(carpet);
+
+      // Потолок и боковые стены лобби
+      const ceiling = new THREE.Mesh(
+        new THREE.BoxGeometry(30, 0.5, 24),
+        new THREE.MeshStandardMaterial({ color: 0x26140a })
+      );
+      ceiling.position.set(0, 6.2, 0);
+      worldGroup.add(ceiling);
+
+      const backWall = new THREE.Mesh(
+        new THREE.BoxGeometry(30, 6.5, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x361d10 })
+      );
+      backWall.position.set(0, 3.0, -9.2);
       worldGroup.add(backWall);
 
-      // 6 физических кабин лифтов
+      // 6 полностью открытых спереди кабин лифтов (теперь в них легко зайти!)
       ELEVATORS.forEach(el => {
         const cabin = new THREE.Group();
         cabin.position.set(el.x, 0, el.z);
 
+        // Пол кабины (выступает вперёд, чтобы был виден порог)
         const cabFloor = new THREE.Mesh(
-          new THREE.BoxGeometry(2.8, 0.1, 3.2),
-          new THREE.MeshStandardMaterial({ color: 0x555555 })
+          new THREE.BoxGeometry(2.9, 0.08, 3.6),
+          new THREE.MeshStandardMaterial({ color: 0x6b4423, metalness: 0.3 })
         );
+        cabFloor.position.set(0, 0.04, 0);
         cabin.add(cabFloor);
 
+        // Внутренняя подсветка кабины
+        const cabLight = new THREE.PointLight(el.color, 1.3, 6);
+        cabLight.position.set(0, 2.8, 0);
+        cabin.add(cabLight);
+
+        // Табличка этажа сверху
         const sign = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.8, 0.7),
+          new THREE.PlaneGeometry(2.9, 0.72),
           new THREE.MeshBasicMaterial({ map: makeTextTexture(el.name) })
         );
-        sign.position.set(0, 3.6, 1.65);
+        sign.position.set(0, 3.7, 1.75);
         cabin.add(sign);
 
-        const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.3, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a2c16 }));
-        leftFrame.position.set(-1.35, 1.65, 0);
-        cabin.add(leftFrame);
+        // Левая, правая и задняя стенки кабины (передняя часть полностью открыта!)
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x5c3618, metalness: 0.4, roughness: 0.5 });
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.3, 3.5), wallMat);
+        leftWall.position.set(-1.45, 1.65, 0);
+        cabin.add(leftWall);
 
-        const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.3, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a2c16 }));
-        rightFrame.position.set(1.35, 1.65, 0);
-        cabin.add(rightFrame);
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.3, 3.5), wallMat);
+        rightWall.position.set(1.45, 1.65, 0);
+        cabin.add(rightWall);
+
+        const rearWall = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.3, 0.18), wallMat);
+        rearWall.position.set(0, 1.65, -1.7);
+        cabin.add(rearWall);
+
+        // Светящаяся рамка входа в лифт
+        const trimMat = new THREE.MeshBasicMaterial({ color: el.color });
+        const topTrim = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.12, 0.15), trimMat);
+        topTrim.position.set(0, 3.3, 1.75);
+        cabin.add(topTrim);
 
         worldGroup.add(cabin);
-        elevatorZoneBoxes.push({ id: el.id, name: el.name, minX: el.x - 1.2, maxX: el.x + 1.2, minZ: el.z - 1.5, maxZ: el.z + 1.5 });
+
+        // Широкая триггер-зона: срабатывает как только игрок переступает порог лифта
+        elevatorZoneBoxes.push({
+          id: el.id,
+          name: el.name,
+          minX: el.x - 1.35,
+          maxX: el.x + 1.35,
+          minZ: el.z - 1.8,
+          maxZ: el.z + 1.85
+        });
       });
 
-      camera.position.set(0, 1.7, 5);
+      camera.position.set(0, 1.7, 4.5);
+      yaw = 0;
+      pitch = 0;
     }
-  </script>
-  <script>
-    // === 7. ГЕНЕРАЦИЯ ВСЕХ 6 ЛОКАЦИЙ, ПЕРВОЙ КОМНАТЫ ОТЕЛЯ И БОССОВ ===
+    // === 7. ГЕНЕРАЦИЯ ВСЕХ 6 ЛОКАЦИЙ И ДЕТАЛИЗИРОВАННЫХ КОМНАТ ===
     const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-    let colliders = [];       // Статичные коллайдеры (для тележки отключаются в приседе)
-    let interactables = [];   // Ключи, тумбочки, генераторы, книги
-    let lockers = [];         // Шкафы (спавнятся только с 0002 комнаты!)
-    let activeDoor = null;    // Выходная дверь текущей комнаты
+    let colliders = [];
+    let interactables = [];
+    let lockers = [];
+    let activeDoor = null;
+    let roomEntities = [];
     let rushActive = false;
     let rushTimer = 0;
+    let rushMesh = null;
+    let rushIsAmbush = false;
+    let ambushBounces = 0;
+    let haltActive = false;
+    let haltTimer = 0;
+    let haltLookBack = false;
+    let eyesMesh = null;
+    let screechMesh = null;
+    let screechTimer = 0;
+
+    function clearRoomEntities() {
+      roomEntities.forEach(e => worldGroup.remove(e.mesh));
+      roomEntities = [];
+      rushActive = false;
+      haltActive = false;
+      if (rushMesh) { worldGroup.remove(rushMesh); rushMesh = null; }
+      if (eyesMesh) { worldGroup.remove(eyesMesh); eyesMesh = null; }
+      if (screechMesh) { camera.remove(screechMesh); screechMesh = null; }
+    }
 
     function getDoorCode(floor, num) {
       if (floor === 'hotel' || floor === 'mines') return String(num).padStart(4, '0');
@@ -650,23 +1096,29 @@
     }
 
     function launchFloor(floorId) {
+      SFX.elevatorDing();
       inLobby = false;
       currentFloor = floorId;
       currentRoomNum = 1;
+      playerHp = 100;
+      updateHp(0);
       document.getElementById('lobby-shop-btn').classList.add('hidden');
       document.getElementById('daily-shop-modal').classList.add('hidden');
 
-      // Открываем предзабеговый магазин в лифте перед стартом этажа
       buildPreRunShop();
       const preModal = document.getElementById('prerun-shop-modal');
       preModal.classList.remove('hidden');
 
       document.getElementById('prerun-ready-btn').onclick = () => {
+        SFX.click();
         preModal.classList.add('hidden');
         renderSlots();
-        playCutscene('Лифт прибыл', `Локация: ${floorId.toUpperCase()}`, 1400, () => {
-          buildRoom(currentFloor, currentRoomNum);
-        });
+        buildRoom(currentFloor, currentRoomNum);
+        start3DCutscene(
+          'Лифт прибыл на этаж',
+          `Локация: ${floorId.toUpperCase()} — Двери открываются...`,
+          1600
+        );
       };
     }
 
@@ -675,99 +1127,135 @@
       colliders = [];
       interactables = [];
       lockers = [];
+      clearRoomEntities();
       slot7Item = null;
       renderSlots();
 
       const code = getDoorCode(floor, num);
       document.getElementById('location-pill').textContent = `${floor.toUpperCase()} • ${code}`;
 
-      // Просторные габариты (ширина 18м, длина 24м)
+      const themes = {
+        hotel: { bg: 0x0d0704, floor: 0x422414, wall: 0x5c341d, ceil: 0x26140a, light: 0xffcf87, carpet: 0x7b1818 },
+        mines: { bg: 0x080a0c, floor: 0x2a2d30, wall: 0x3b3835, ceil: 0x1e2022, light: 0x90caf9, carpet: null },
+        rooms: { bg: 0x090b0d, floor: 0x54585c, wall: 0x7a7e85, ceil: 0x3d4045, light: 0xe0f7fa, carpet: null },
+        backdoor: { bg: 0x120505, floor: 0x291111, wall: 0x451818, ceil: 0x1a0808, light: 0xff8a80, carpet: 0x3d0c0c },
+        stairwell: { bg: 0x100904, floor: 0x3b2618, wall: 0x543824, ceil: 0x24160d, light: 0xffcc80, carpet: null },
+        outdoors: { bg: 0x06120a, floor: 0x1b3319, wall: 0x1a2e1a, ceil: 0x091a12, light: 0xa5d6a7, carpet: null }
+      };
+      const th = themes[floor] || themes.hotel;
+      scene.background = new THREE.Color(th.bg);
+      scene.fog = new THREE.FogExp2(th.bg, 0.024);
+
       const roomW = 18, roomL = 24;
-      const floorColor = floor === 'outdoors' ? 0x1e3315 : (floor === 'mines' ? 0x2b2b2b : 0x422414);
-      const wallColor = floor === 'rooms' ? 0x7a7868 : (floor === 'mines' ? 0x3b3835 : 0x59321b);
 
       const ground = new THREE.Mesh(
         new THREE.BoxGeometry(roomW, 0.5, roomL),
-        new THREE.MeshStandardMaterial({ color: floorColor })
+        new THREE.MeshStandardMaterial({ color: th.floor, roughness: 0.7 })
       );
       ground.position.set(0, -0.25, -roomL / 2 + 2);
       worldGroup.add(ground);
 
-      const leftWall = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 5.5, roomL),
-        new THREE.MeshStandardMaterial({ color: wallColor })
-      );
-      leftWall.position.set(-roomW / 2, 2.75, -roomL / 2 + 2);
+      if (floor !== 'outdoors') {
+        const ceiling = new THREE.Mesh(
+          new THREE.BoxGeometry(roomW, 0.5, roomL),
+          new THREE.MeshStandardMaterial({ color: th.ceil })
+        );
+        ceiling.position.set(0, 5.6, -roomL / 2 + 2);
+        worldGroup.add(ceiling);
+      }
+
+      if (th.carpet) {
+        const carpet = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 0.03, roomL - 1),
+          new THREE.MeshStandardMaterial({ color: th.carpet, roughness: 0.9 })
+        );
+        carpet.position.set(0, 0.015, -roomL / 2 + 2);
+        worldGroup.add(carpet);
+      }
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: th.wall, roughness: 0.75 });
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5.6, roomL), wallMat);
+      leftWall.position.set(-roomW / 2, 2.8, -roomL / 2 + 2);
       worldGroup.add(leftWall);
 
-      const rightWall = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 5.5, roomL),
-        new THREE.MeshStandardMaterial({ color: wallColor })
-      );
-      rightWall.position.set(roomW / 2, 2.75, -roomL / 2 + 2);
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5.6, roomL), wallMat);
+      rightWall.position.set(roomW / 2, 2.8, -roomL / 2 + 2);
       worldGroup.add(rightWall);
 
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, 5.6, 0.5), wallMat);
+      backWall.position.set(0, 2.8, 2.2);
+      worldGroup.add(backWall);
+
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, 5.6, 0.5), wallMat);
+      frontWall.position.set(0, 2.8, -roomL + 2.2);
+      worldGroup.add(frontWall);
+
+      const roomLight1 = new THREE.PointLight(th.light, 1.5, 24);
+      roomLight1.position.set(0, 4.7, -5);
+      worldGroup.add(roomLight1);
+
+      const roomLight2 = new THREE.PointLight(th.light, 1.4, 24);
+      roomLight2.position.set(0, 4.7, -15);
+      worldGroup.add(roomLight2);
+
+      [-5, -15].forEach(lz => {
+        const chand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.25, 0.35, 12),
+          new THREE.MeshBasicMaterial({ color: th.light })
+        );
+        chand.position.set(0, 5.1, lz);
+        worldGroup.add(chand);
+      });
+
+      [-4, -10, -16].forEach((pz, i) => {
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 1.5, 1.1),
+          new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.6 })
+        );
+        frame.position.set(i % 2 === 0 ? -8.7 : 8.7, 2.4, pz);
+        worldGroup.add(frame);
+      });
       let isLocked = false;
       let needsGenerator = false;
 
       // === ОСОБАЯ ПЕРВАЯ КОМНАТА ОТЕЛЯ (0001) ===
       if (floor === 'hotel' && num === 1) {
         isLocked = true;
-
-        // Стойка ресепшена слева с просторной квадратной зоной 4x4м за ней
         const desk = new THREE.Mesh(
           new THREE.BoxGeometry(4.5, 1.15, 1.1),
           new THREE.MeshStandardMaterial({ color: 0x2b1508 })
         );
         desk.position.set(-2.5, 0.57, -7);
         worldGroup.add(desk);
+        colliders.push({ minX: -4.8, maxX: -0.2, minZ: -7.7, maxZ: -6.3 });
 
-        // Детализированная золотая багажная тележка в проходе (x = -6.8, z = -7)
+        // Золотая багажная тележка (пролезается в приседе)
         const cart = new THREE.Group();
         cart.position.set(-6.8, 0, -7);
-        const base = new THREE.Mesh(
-          new THREE.BoxGeometry(1.8, 0.14, 1.1),
-          new THREE.MeshStandardMaterial({ color: 0x8b0000 })
-        );
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 1.1), new THREE.MeshStandardMaterial({ color: 0x8b0000 }));
         base.position.y = 0.18;
         cart.add(base);
-
-        const bag = new THREE.Mesh(
-          new THREE.BoxGeometry(0.7, 0.45, 0.5),
-          new THREE.MeshStandardMaterial({ color: 0x4a2e16 })
-        );
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: 0x4a2e16 }));
         bag.position.set(-0.3, 0.45, 0);
         cart.add(bag);
-
         const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.7 });
         const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.35), goldMat);
         poleL.position.set(-0.85, 0.85, 0);
         const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.35), goldMat);
         poleR.position.set(0.85, 0.85, 0);
-
-        // Высокая перекладина сверху (проходится в приседе!)
         const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.75), goldMat);
         topBar.rotation.z = Math.PI / 2;
         topBar.position.set(0, 1.5, 0);
         cart.add(poleL, poleR, topBar);
         worldGroup.add(cart);
-
-        // Коллизия тележки (отключается в приседе!)
         colliders.push({ minX: -8.8, maxX: -4.8, minZ: -7.7, maxZ: -6.3, crouchPass: true });
 
-        // Статичная настенная ключница в просторной зоне за ресепшеном (z = -11.5)
-        const keyBoard = new THREE.Mesh(
-          new THREE.BoxGeometry(1.4, 0.9, 0.12),
-          new THREE.MeshStandardMaterial({ color: 0x1f0f05 })
-        );
+        // Ключница и Ключ 0001
+        const keyBoard = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.12), new THREE.MeshStandardMaterial({ color: 0x1f0f05 }));
         keyBoard.position.set(-5.5, 1.5, -11.5);
         worldGroup.add(keyBoard);
 
-        // Сам Ключ 0001 на ключнице
-        const keyMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.08, 0.08),
-          new THREE.MeshStandardMaterial({ color: 0xffd700 })
-        );
+        const keyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x554400 }));
         keyMesh.position.set(-5.5, 1.45, -11.35);
         worldGroup.add(keyMesh);
         interactables.push({
@@ -776,31 +1264,26 @@
           item: { id: 'key', label: '🔑 Ключ 0001', isSlot7: true }
         });
 
-        // Тумбочки вдоль правой стены (в 0001 есть тумбочки, но НЕТ шкафов!)
         spawnNightstand(7.8, -6);
         spawnNightstand(7.8, -11);
       } else {
-        // Обычные и особые комнаты со 2-й и далее
-        if (num > 1 && num % 2 === 0) {
-          spawnLocker(-8.1, -8);
-          spawnLocker(8.1, -12);
+        // Обычные комнаты со 2-й и далее: настоящие 3D-шкафы и тумбочки
+        if (num > 1) {
+          spawnLocker(-8.1, -6, 1);
+          spawnLocker(8.1, -10, -1);
+          if (num % 2 === 0) spawnLocker(-8.1, -14, 1);
         }
-        spawnNightstand(7.8, -7);
+        spawnNightstand(7.8, -6);
+        if (Math.random() > 0.4) spawnNightstand(-7.8, -10);
 
-        // Боковая подкомната с ключом в запертых комнатах
-        if (floor === 'hotel' && num % 4 === 0 && num !== 50) {
+        // Запертые комнаты с боковой комнатой и ключом
+        if (floor === 'hotel' && num % 4 === 0 && num !== 50 && num !== 52) {
           isLocked = true;
-          const subRoom = new THREE.Mesh(
-            new THREE.BoxGeometry(7, 0.5, 7),
-            new THREE.MeshStandardMaterial({ color: 0x361c0e })
-          );
+          const subRoom = new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 7), new THREE.MeshStandardMaterial({ color: 0x361c0e }));
           subRoom.position.set(11.5, -0.25, -10);
           worldGroup.add(subRoom);
 
-          const subKey = new THREE.Mesh(
-            new THREE.BoxGeometry(0.3, 0.1, 0.1),
-            new THREE.MeshStandardMaterial({ color: 0xffd700 })
-          );
+          const subKey = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x554400 }));
           subKey.position.set(12.5, 1.1, -10);
           worldGroup.add(subKey);
           interactables.push({
@@ -809,186 +1292,464 @@
             item: { id: 'key', label: `🔑 Ключ ${code}`, isSlot7: true }
           });
         }
-
-        // Генератор в Шахтах
-        if (floor === 'mines' && num % 3 === 0) {
-          needsGenerator = true;
-          const gen = new THREE.Mesh(
-            new THREE.BoxGeometry(1.4, 1.3, 1.0),
-            new THREE.MeshStandardMaterial({ color: 0xb91c1c })
-          );
-          gen.position.set(-5, 0.65, -11);
-          worldGroup.add(gen);
-          interactables.push({
-            mesh: gen,
-            type: 'generator',
-            onActivate: () => {
-              activeDoor.needsGenerator = false;
-              gen.material.color.setHex(0x16a34a);
-              showBanner('Генератор запущен! Питание подано на дверь.');
-            }
-          });
-        }
       }
 
-      // Выходная дверь с табличкой номера сверху
+      // Магазин Джеффа на 52 двери Отеля
+      if (floor === 'hotel' && num === 52) {
+        const jeffCounter = new THREE.Mesh(new THREE.BoxGeometry(5, 1.2, 1.2), new THREE.MeshStandardMaterial({ color: 0x3e1f47 }));
+        jeffCounter.position.set(0, 0.6, -11);
+        worldGroup.add(jeffCounter);
+        const jeffTrigger = new THREE.Mesh(new THREE.SphereGeometry(0.45), new THREE.MeshBasicMaterial({ color: 0xba68c8 }));
+        jeffTrigger.position.set(0, 1.6, -11);
+        worldGroup.add(jeffTrigger);
+        interactables.push({
+          mesh: jeffTrigger,
+          type: 'jeff_shop',
+          onActivate: () => {
+            SFX.click();
+            buildJeffShop();
+            document.getElementById('jeff-shop-modal').classList.remove('hidden');
+          }
+        });
+        showBanner('🎵 Магазин Джеффа (Комната 0052)! Подойдите к прилавку.');
+      }
+
+      // Генератор в Шахтах
+      if (floor === 'mines' && num % 3 === 0) {
+        needsGenerator = true;
+        const gen = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 1.0), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+        gen.position.set(-5, 0.65, -11);
+        worldGroup.add(gen);
+        interactables.push({
+          mesh: gen,
+          type: 'generator',
+          onActivate: () => {
+            SFX.unlock();
+            activeDoor.needsGenerator = false;
+            gen.material.color.setHex(0x16a34a);
+            showBanner('⚡ Генератор запущен! Питание подано на дверь.');
+          }
+        });
+      }
+
+      // Выходная дверь с табличкой номера + Фейковая дверь Dupe
       const doorZ = -roomL + 2.3;
-      const doorMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 3.5, 0.3),
-        new THREE.MeshStandardMaterial({ color: 0x2e1709 })
-      );
-      doorMesh.position.set(0, 1.75, doorZ);
-      worldGroup.add(doorMesh);
+      const doorX = (num > 3 && num % 3 === 0 && num !== 50) ? -3.2 : 0;
+      const doorMesh = createDoorWithSign(doorX, doorZ, code);
+      activeDoor = { mesh: doorMesh, x: doorX, z: doorZ, isLocked, needsGenerator };
 
-      const plate = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.6, 0.45),
-        new THREE.MeshBasicMaterial({ map: makeTextTexture(code) })
-      );
-      plate.position.set(0, 3.85, doorZ + 0.18);
-      worldGroup.add(plate);
+      if (doorX !== 0) {
+        const fakeCode = getDoorCode(floor, num + 2);
+        const fakeDoorMesh = createDoorWithSign(3.2, doorZ, fakeCode);
+        interactables.push({
+          mesh: fakeDoorMesh,
+          type: 'dupe_door',
+          onActivate: () => {
+            triggerJumpscare('Dupe', 'Путеводный Свет: Запоминайте номер предыдущей двери! Dupe прячется за дверью с неправильным номером.', 0x9c27b0);
+          }
+        });
+      }
 
-      activeDoor = { mesh: doorMesh, z: doorZ, isLocked, needsGenerator };
-      handleBossEvents(floor, num);
+      spawnAllEntities(floor, num, roomLight1, roomLight2);
       camera.position.set(0, 1.7, 0);
+    }
+    function createDoorWithSign(x, z, codeText) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.7, 0.36), new THREE.MeshStandardMaterial({ color: 0x1c0d05 }));
+      frame.position.y = 1.85;
+      grp.add(frame);
+      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(2.35, 3.45, 0.38), new THREE.MeshStandardMaterial({ color: 0x4a2511 }));
+      doorMesh.position.y = 1.75;
+      grp.add(doorMesh);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.11), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8 }));
+      knob.position.set(0.9, 1.6, 0.24);
+      grp.add(knob);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.45), new THREE.MeshBasicMaterial({ map: makeTextTexture(codeText) }));
+      plate.position.set(0, 3.95, 0.2);
+      grp.add(plate);
+      worldGroup.add(grp);
+      return doorMesh;
     }
 
     function spawnNightstand(x, z) {
-      const ns = new THREE.Mesh(
-        new THREE.BoxGeometry(1.0, 0.9, 0.9),
-        new THREE.MeshStandardMaterial({ color: 0x3d2211 })
-      );
+      const ns = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x3d2211 }));
       ns.position.set(x, 0.45, z);
       worldGroup.add(ns);
 
-      const coin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.15, 0.15, 0.05, 12),
-        new THREE.MeshStandardMaterial({ color: 0xffd700 })
-      );
-      coin.position.set(x, 0.95, z);
-      worldGroup.add(coin);
-      interactables.push({
-        mesh: coin,
-        type: 'knobs',
-        onActivate: () => {
-          knobs += 25;
-          document.getElementById('knobs-count').textContent = knobs;
-          showBanner('+25 Ручек');
-        }
-      });
+      const roll = Math.random();
+      if (roll < 0.15) {
+        // Паук Timothy в тумбочке!
+        interactables.push({
+          mesh: ns,
+          type: 'timothy',
+          onActivate: () => {
+            SFX.jumpscare();
+            updateHp(-15);
+            showBanner('🕷️ ТИМОТИ (TIMOTHY)! Паук выпрыгнул из ящика (-15 HP)!');
+          }
+        });
+      } else if (roll < 0.45) {
+        // Случайный предмет из каталога на тумбочке
+        const rndItem = ALL_ITEMS[Math.floor(Math.random() * ALL_ITEMS.length)];
+        const itemBox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.26, 0.18, 0.26),
+          new THREE.MeshStandardMaterial({ color: rndItem.color || 0xffd700, emissive: 0x222222 })
+        );
+        itemBox.position.set(x, 1.0, z);
+        worldGroup.add(itemBox);
+        interactables.push({ mesh: itemBox, type: 'pickup', item: { ...rndItem } });
+      } else {
+        const coin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12),
+          new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x443300 })
+        );
+        coin.position.set(x, 0.95, z);
+        worldGroup.add(coin);
+        interactables.push({
+          mesh: coin,
+          type: 'knobs',
+          onActivate: () => {
+            knobs += 25;
+            document.getElementById('knobs-count').textContent = knobs;
+            showBanner('+25 Ручек!');
+          }
+        });
+      }
     }
 
-    function spawnLocker(x, z) {
-      const lk = new THREE.Mesh(
-        new THREE.BoxGeometry(1.3, 2.7, 1.1),
-        new THREE.MeshStandardMaterial({ color: 0x26150a })
-      );
-      lk.position.set(x, 1.35, z);
-      worldGroup.add(lk);
-      lockers.push({ x, z });
+    // Полноценный 3D-шкаф с открывающимися створками и ручкой для анимации входа
+    function spawnLocker(x, z, facingSign) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+      grp.rotation.y = facingSign === 1 ? Math.PI / 2 : -Math.PI / 2;
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x2e170a, roughness: 0.7 });
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.75, 0.12), woodMat);
+      back.position.set(0, 1.375, -0.55);
+      const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 1.15), woodMat);
+      sideL.position.set(-0.65, 1.375, 0);
+      const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 1.15), woodMat);
+      sideR.position.set(0.65, 1.375, 0);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.12, 1.18), woodMat);
+      top.position.set(0, 2.72, 0);
+      grp.add(back, sideL, sideR, top);
+
+      // Левая и правая створки на петлях
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x3d200f, roughness: 0.65 });
+      const leftPivot = new THREE.Group();
+      leftPivot.position.set(-0.62, 1.35, 0.55);
+      const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.55, 0.08), doorMat);
+      leftDoor.position.set(0.3, 0, 0);
+      leftPivot.add(leftDoor);
+
+      const rightPivot = new THREE.Group();
+      rightPivot.position.set(0.62, 1.35, 0.55);
+      const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.55, 0.08), doorMat);
+      rightDoor.position.set(-0.3, 0, 0);
+      const handle = new THREE.Mesh(new THREE.SphereGeometry(0.06), new THREE.MeshStandardMaterial({ color: 0xffd700 }));
+      handle.position.set(-0.5, 0, 0.07);
+      rightDoor.add(handle);
+      rightPivot.add(rightDoor);
+
+      grp.add(leftPivot, rightPivot);
+      worldGroup.add(grp);
+
+      lockers.push({ x, z, facingSign, group: grp, leftPivot, rightPivot, hasJack: Math.random() < 0.08 });
     }
-    function handleBossEvents(floor, num) {
+    // === 8. ВСЕ МОНСТРЫ, ВСЕ БОССЫ, 3D КАТ-СЦЕНЫ И 3D-СКРИМЕРЫ ===
+    let currentRoomLights = [];
+
+    function start3DCutscene(title, sub, ms, camFocusPos = null, cb = null) {
+      activeCutscene = {
+        timer: ms / 1000,
+        origPos: camera.position.clone(),
+        origYaw: yaw,
+        origPitch: pitch,
+        focus: camFocusPos,
+        cb
+      };
+      document.body.classList.add('cine-active');
+      document.getElementById('cutscene-title').textContent = title;
+      document.getElementById('cutscene-sub').textContent = sub;
+      document.getElementById('cutscene-caption').classList.remove('hidden');
+    }
+
+    function checkCrucifixSave(entityName) {
+      const cIdx = inventory.findIndex(x => x && x.id === 'crucifix');
+      if (cIdx !== -1) {
+        SFX.crucifix();
+        inventory[cIdx] = null;
+        if (equippedSlot === cIdx) equippedSlot = null;
+        renderSlots();
+        const fx = document.getElementById('fx-overlay');
+        fx.style.background = 'radial-gradient(circle, rgba(79,195,247,0.45) 0%, rgba(13,71,161,0.85) 100%)';
+        setTimeout(() => fx.style.background = 'radial-gradient(circle, transparent 45%, rgba(180, 0, 0, 0) 100%)', 900);
+        showBanner(`✝️ РАСПЯТИЕ ИЗГНАЛО СУЩНОСТЬ: ${entityName.toUpperCase()}!`);
+        return true;
+      }
+      return false;
+    }
+
+    function triggerJumpscare(entityName, guidingTip, colorHex = 0xff1744) {
+      if (activeJumpscare || !inLobby && playerHp  {
+      SFX.click();
+      stopGuidingMusic();
+      document.getElementById('death-modal').classList.add('hidden');
+      playerHp = 100;
+      updateHp(0);
+      buildLobby();
+    };
+
+    function spawnAllEntities(floor, num, l1, l2) {
+      currentRoomLights = [l1, l2];
+
+      // === БОССЫ ОТЕЛЯ ===
       if (floor === 'hotel') {
         if (num === 34 || num === 79) {
-          playCutscene('ПОГОНЯ СИКА (SEEK)', 'Бегите вперёд и приседайте под препятствиями!', 1600);
-          const seek = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.6, 0.6, 2.8),
-            new THREE.MeshBasicMaterial({ color: 0x050505 })
-          );
-          seek.position.set(0, 1.4, -2);
+          SFX.bossRoar();
+          const seek = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.3, 14), new THREE.MeshBasicMaterial({ color: 0x050505 }));
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.24), new THREE.MeshBasicMaterial({ color: 0xff1744 }));
+          eye.position.set(0, 0.75, 0.45);
+          seek.add(body, eye);
+          seek.position.set(0, 1.2, -16);
           worldGroup.add(seek);
-        } else if (num === 50) {
-          playCutscene('БИБЛИОТЕКА (ДВЕРЬ 0050)', 'Присядьте! Соберите книги с кодом от Фигуры.', 1800);
+          roomEntities.push({ type: 'seek', mesh: seek, speed: 5.2 });
+          start3DCutscene('ПОГОНЯ СИКА (SEEK)', 'Бегите к выходу! Чёрная слизь поглощает коридор!', 1900, new THREE.Vector3(0, 1.8, -14));
+          return;
+        }
+        if (num === 50 || num === 100) {
+          SFX.bossRoar();
           activeDoor.isLocked = true;
-          const book = new THREE.Mesh(
-            new THREE.BoxGeometry(0.35, 0.08, 0.45),
-            new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
-          );
-          book.position.set(-4, 1.0, -10);
+          const fig = new THREE.Group();
+          const fBody = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.55, 2.7, 14), new THREE.MeshStandardMaterial({ color: 0x8b1e1e }));
+          const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0xa82424 }));
+          fHead.position.y = 1.5;
+          const fMouth = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.2), new THREE.MeshBasicMaterial({ color: 0xffd54f }));
+          fMouth.position.set(0, 1.5, 0.38);
+          fig.add(fBody, fHead, fMouth);
+          fig.position.set(0, 1.35, -13);
+          worldGroup.add(fig);
+          roomEntities.push({ type: 'figure', mesh: fig, dir: 1 });
+
+          // Книга с кодом / Предохранители
+          const book = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.48), new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x112255 }));
+          book.position.set(4.5, 1.0, -10);
           worldGroup.add(book);
           interactables.push({
             mesh: book,
             type: 'pickup',
-            item: { id: 'codebook', label: '📖 Код: 4815', isSlot7: true }
+            item: { id: 'codebook', label: num === 50 ? '📖 Код: 4815' : '⚡ Рубильник', isSlot7: true }
           });
-        } else if (num > 2 && num % 5 === 0) {
-          rushActive = true;
-          rushTimer = 4.5;
-          showBanner('⚠️ Свет мигает! Прячьтесь в шкаф — летит RUSH!');
+
+          start3DCutscene(
+            num === 50 ? 'БИБЛИОТЕКА (ДВЕРЬ 0050)' : 'ЭЛЕКТРОЩИТОВАЯ (ДВЕРЬ 0100)',
+            'Фигура слепа, но слышит каждый шаг! Присядьте и соберите код.',
+            2100,
+            new THREE.Vector3(0, 2.1, -12)
+          );
+          return;
         }
       }
 
+      // === БОССЫ ШАХТ (GRUMBLE / QUEEN GRUMBLE) ===
+      if (floor === 'mines' && (num === 50 || num === 100)) {
+        SFX.bossRoar();
+        const grumble = new THREE.Mesh(
+          new THREE.SphereGeometry(1.6, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xd7ccc8 })
+        );
+        grumble.position.set(0, 1.8, -15);
+        worldGroup.add(grumble);
+        roomEntities.push({ type: 'grumble', mesh: grumble, dir: 1 });
+        start3DCutscene('ГНЕЗДО ГРАМБЛА (GRUMBLE)', 'Огромный Граумбл патрулирует шахту! Используйте свет и шкафы.', 2000, new THREE.Vector3(0, 2.0, -14));
+        return;
+      }
+
+      // === БОССЫ АРХИВОВ (A-60, A-90, A-120 + HONCHO) ===
       if (floor === 'rooms') {
+        if (num % 60 === 0) {
+          SFX.rushRoar();
+          spawnRushEntity(true, 'A-60');
+          showBanner('🔴 A-60 МЧИТСЯ ПО СЕКТОРУ! В шкаф!');
+          return;
+        }
+        if (num % 90 === 0) {
+          SFX.screechPsst();
+          showBanner('🛑 A-90! ЗАМРИТЕ И НЕ ДВИГАЙТЕСЬ 2 СЕКУНДЫ!');
+          roomEntities.push({ type: 'a90', timer: 2.0, startPos: camera.position.clone() });
+          return;
+        }
+        if (num % 120 === 0) {
+          SFX.rushRoar();
+          spawnRushEntity(true, 'A-120');
+          showBanner('⚪ A-120 СВОРАЧИВАЕТ В КОМНАТУ! В шкаф!');
+          return;
+        }
         if (num === 50) {
-          playCutscene('БОСС СЕКТОРА: HONCHO', 'Почтовая комната! Активируйте терминал и уходите от Хончо!', 2000);
-          const honcho = new THREE.Mesh(
-            new THREE.BoxGeometry(1.5, 2.6, 1.2),
-            new THREE.MeshBasicMaterial({ color: 0x991b1b })
-          );
+          SFX.bossRoar();
+          const honcho = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.6, 1.2), new THREE.MeshBasicMaterial({ color: 0x991b1b }));
           honcho.position.set(0, 1.3, -15);
           worldGroup.add(honcho);
-        } else if (num % 7 === 0) {
-          showBanner('⏰ Часы бьют 5:00 — несётся SWARM OF DRONES! Уйдите с центра!');
-        } else if (num % 4 === 0) {
-          showBanner('📄 SCRIBBLES и DRONE в секторе! Будьте осторожны.');
+          roomEntities.push({ type: 'seek', mesh: honcho, speed: 4.8 });
+          start3DCutscene('БОСС СЕКТОРА: HONCHO', 'Бегите к выходу из почтового сектора!', 1800, new THREE.Vector3(0, 1.8, -14));
+          return;
         }
       }
 
-      if (floor === 'outdoors') {
-        if (num >= 15 && num <= 20) {
-          showBanner('👁️ ПОГОНЯ ОТ ГЛАЗА СТЕБЛЯ (EYESTALK)! Бегите!');
-        } else if (num === 36) {
-          playCutscene('ФИНАЛ УЛИЦЫ: БРАМБЛ (BRAMBLE)', 'Одолейте Брамбла, чтобы завершить забег!', 1800);
-        }
+      // === БОССЫ ЧЁРНОГО ХОДА, ЛЕСТНИЦЫ И УЛИЦЫ ===
+      if (floor === 'outdoors' && num === 36) {
+        SFX.bossRoar();
+        const bramble = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.8, 12), new THREE.MeshStandardMaterial({ color: 0x2e7d32 }));
+        bramble.position.set(0, 1.4, -15);
+        worldGroup.add(bramble);
+        roomEntities.push({ type: 'figure', mesh: bramble, dir: 1 });
+        start3DCutscene('ФИНАЛ УЛИЦЫ: БРАМБЛ (BRAMBLE)', 'Обойдите Брамбла, пока фонарь не погас!', 1900, new THREE.Vector3(0, 1.8, -14));
+        return;
       }
-    }
+    function triggerJumpscare(entityName, guidingTip, colorHex = 0xff1744) {
+      if (activeJumpscare) return;
+      if (checkCrucifixSave(entityName)) {
+        clearRoomEntities();
+        return;
+      }
+      SFX.jumpscare();
+      playerHp = 0;
+      updateHp(0);
 
-    function playCutscene(title, sub, ms, cb) {
-      const ov = document.getElementById('cutscene-overlay');
-      document.getElementById('cutscene-title').textContent = title;
-      document.getElementById('cutscene-sub').textContent = sub;
-      ov.classList.remove('hidden');
-      setTimeout(() => {
-        ov.classList.add('hidden');
-        if (cb) cb();
-      }, ms);
-    }
-let b_t = null;
-    function showBanner(msg) {
-      const b = document.getElementById('status-banner');
-      b.textContent = msg;
-      b.classList.remove('hidden');
-      clearTimeout(b._t);
-      b._t = setTimeout(() => b.classList.add('hidden'), 3200);
-    }
+      // 3D-модель монстра вылетает прямо в лицо камеры
+      const scareGroup = new THREE.Group();
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 16, 16),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      eyeL.position.set(-0.15, 0.08, 0.36);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      eyeR.position.set(0.15, 0.08, 0.36);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+      mouth.position.set(0, -0.12, 0.36);
+      scareGroup.add(head, eyeL, eyeR, mouth);
+      scareGroup.position.set(0, 0, -0.65);
+      camera.add(scareGroup);
 
-    // === 8. УПРАВЛЕНИЕ ===
-    let moveVec = { x: 0, y: 0 }, yaw = 0, pitch = 0;
+      activeJumpscare = {
+        mesh: scareGroup,
+        timer: 1.15,
+        name: entityName,
+        tip: guidingTip
+      };
+    }
+    // === 9. ИСПРАВЛЕННОЕ УПРАВЛЕНИЕ (ДЖОЙСТИК ОТДЕЛЬНО ОТ ОБЗОРА + WASD + СЕРДЦЕБИЕНИЕ) ===
+    let moveVec = { x: 0, y: 0 };
+    let keys = {};
+    let yaw = 0, pitch = 0;
+
     const joy = nipplejs.create({
       zone: document.getElementById('joystick-zone'),
       mode: 'static',
-      position: { left: '65px', bottom: '65px' },
-      color: 'white'
+      position: { left: '70px', bottom: '70px' },
+      color: '#ffd700'
     });
-    joy.on('move', (_, d) => { moveVec.x = d.vector.x; moveVec.y = d.vector.y; });
-    joy.on('end', () => { moveVec = { x: 0, y: 0 }; });
+    joy.on('move', (_, d) => {
+      if (d && d.vector) {
+        moveVec.x = d.vector.x;
+        moveVec.y = d.vector.y;
+      }
+    });
+    joy.on('end', () => {
+      moveVec = { x: 0, y: 0 };
+    });
 
+    // Сенсорный обзор только для пальцев, НЕ нажатых на зону джойстика или кнопки
+    let lookTouchId = null;
     let lastTX = 0, lastTY = 0;
+
     renderer.domElement.addEventListener('touchstart', (e) => {
-      const t = e.touches[0];
-      lastTX = t.clientX;
-      lastTY = t.clientY;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        // Игнорируем левый нижний угол (зона джойстика)
+        if (t.clientX < 180 && t.clientY > window.innerHeight - 240) continue;
+        if (lookTouchId === null) {
+          lookTouchId = t.identifier;
+          lastTX = t.clientX;
+          lastTY = t.clientY;
+        }
+      }
     }, { passive: true });
 
     renderer.domElement.addEventListener('touchmove', (e) => {
-      const t = e.touches[0];
-      yaw -= (t.clientX - lastTX) * 0.0055;
-      pitch = Math.max(-1.35, Math.min(1.35, pitch - (t.clientY - lastTY) * 0.0055));
-      lastTX = t.clientX;
-      lastTY = t.clientY;
+      if (lookTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookTouchId) {
+          yaw -= (t.clientX - lastTX) * 0.0055;
+          pitch = Math.max(-1.35, Math.min(1.35, pitch - (t.clientY - lastTY) * 0.0055));
+          lastTX = t.clientX;
+          lastTY = t.clientY;
+        }
+      }
     }, { passive: true });
 
-    document.getElementById('crouch-btn').onclick = () => {
-      if (isHiding) return;
+    renderer.domElement.addEventListener('touchend', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === lookTouchId) {
+          lookTouchId = null;
+        }
+      }
+    });
+
+    // Управление с клавиатуры и мыши (для ПК)
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyC' || e.code === 'ControlLeft') toggleCrouch();
+      if (e.code === 'Space') handleHeartbeatTap();
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    let mouseDown = false;
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      mouseDown = true;
+      lastTX = e.clientX;
+      lastTY = e.clientY;
+      handleHeartbeatTap();
+    });
+    window.addEventListener('mouseup', () => { mouseDown = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!mouseDown) return;
+      yaw -= (e.clientX - lastTX) * 0.0045;
+      pitch = Math.max(-1.35, Math.min(1.35, pitch - (e.clientY - lastTY) * 0.0045));
+      lastTX = e.clientX;
+      lastTY = e.clientY;
+    });
+
+    // Мини-игра сердцебиения (когда прячешься в шкафу от Фигуры)
+    let hbActive = false;
+    let hbPos = 0;
+    let hbDir = 1;
+
+    function handleHeartbeatTap() {
+      if (!hbActive) return;
+      if (hbPos >= 36 && hbPos <= 64) {
+        SFX.heartbeat();
+        showBanner('💚 Ровное дыхание! Фигура прошла мимо.');
+      } else {
+        SFX.jumpscare();
+        updateHp(-35);
+        showBanner('💔 Вы сбили дыхание! Фигура услышала вас (-35 HP)!');
+      }
+    }
+    document.getElementById('heartbeat-box').addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      handleHeartbeatTap();
+    });
+
+    function toggleCrouch() {
+      if (isHiding || lockerAnimState !== 'none') return;
+      SFX.click();
       isCrouching = !isCrouching;
       document.getElementById('crouch-btn').classList.toggle('active', isCrouching);
 
@@ -1000,22 +1761,160 @@ let b_t = null;
           }
         });
       }
-    };
+    }
+
+    document.getElementById('crouch-btn').onclick = toggleCrouch;
 
     document.getElementById('fullscreen-btn').onclick = () => {
+      SFX.click();
       if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
       else document.exitFullscreen();
     };
-    // === 9. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ===
+
+    // Запуск плавной анимации входа/выхода из шкафа
+    function startLockerTransition(locker, entering) {
+      if (lockerAnimState !== 'none') return;
+      hidingLocker = locker;
+      lockerAnimState = entering ? 'entering' : 'exiting';
+      lockerAnimProgress = 0;
+      if (entering) {
+        SFX.lockerOpen();
+        isCrouching = false;
+        document.getElementById('crouch-btn').classList.remove('active');
+      } else {
+        SFX.lockerOpen();
+        document.getElementById('locker-slats-overlay').classList.add('hidden');
+        document.getElementById('heartbeat-box').classList.add('hidden');
+        hbActive = false;
+      }
+    }
+    // === 10. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ===
     const clock = new THREE.Clock();
     let netTimer = 0;
+    let stepTimer = 0;
 
     function animate() {
       requestAnimationFrame(animate);
-      const dt = clock.getDelta();
+      const dt = Math.min(clock.getDelta(), 0.05);
 
-      const targetH = isCrouching ? 0.85 : 1.7;
-      camera.position.y += (targetH - camera.position.y) * 0.18;
+      // 1. Обработка активного 3D-скримера
+      if (activeJumpscare) {
+        activeJumpscare.timer -= dt;
+        activeJumpscare.mesh.position.z = -0.38 + Math.sin(activeJumpscare.timer * 45) * 0.06;
+        activeJumpscare.mesh.rotation.z = Math.sin(activeJumpscare.timer * 50) * 0.25;
+        camera.rotation.z = Math.sin(activeJumpscare.timer * 60) * 0.12;
+
+        if (activeJumpscare.timer <= 0) {
+          camera.remove(activeJumpscare.mesh);
+          camera.rotation.z = 0;
+          const deadName = activeJumpscare.name;
+          const deadTip = activeJumpscare.tip;
+          activeJumpscare = null;
+          clearRoomEntities();
+          document.getElementById('death-title').textContent = `Вы погибли от сущности: ${deadName}`;
+          document.getElementById('death-tip').textContent = deadTip;
+          document.getElementById('death-modal').classList.remove('hidden');
+          startGuidingMusic();
+        }
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // 2. Обработка 3D кат-сцен в реальном времени
+      if (activeCutscene) {
+        activeCutscene.timer -= dt;
+        if (activeCutscene.focus) {
+          camera.lookAt(activeCutscene.focus);
+          camera.position.z -= dt * 0.6;
+        }
+        if (activeCutscene.timer <= 0) {
+          document.body.classList.remove('cine-active');
+          document.getElementById('cutscene-caption').classList.add('hidden');
+          if (activeCutscene.focus) {
+            camera.position.copy(activeCutscene.origPos);
+            yaw = activeCutscene.origYaw;
+            pitch = activeCutscene.origPitch;
+          }
+          const cb = activeCutscene.cb;
+          activeCutscene = null;
+          if (cb) cb();
+        }
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // 3. Плавная анимация рук персонажа и створок при входе/выходе из шкафа
+      if (lockerAnimState !== 'none' && hidingLocker) {
+        lockerAnimProgress += dt * 1.8;
+        const t = Math.min(1, lockerAnimProgress);
+        const insideX = hidingLocker.x;
+        const outsideX = hidingLocker.x + hidingLocker.facingSign * 1.35;
+        const targetYaw = hidingLocker.facingSign === 1 ? -Math.PI / 2 : Math.PI / 2;
+
+        if (lockerAnimState === 'entering') {
+          // Руки тянутся к ручке дверцы, створки распахиваются, камера заходит внутрь
+          rightArm.position.set(0.22, -0.25, -0.45);
+          rightArm.rotation.set(1.35, 0, 0);
+          leftArm.position.set(-0.22, -0.25, -0.45);
+          leftArm.rotation.set(1.35, 0, 0);
+
+          const openAngle = Math.sin(t * Math.PI) * 1.45;
+          hidingLocker.leftPivot.rotation.y = -openAngle;
+          hidingLocker.rightPivot.rotation.y = openAngle;
+
+          camera.position.x = outsideX + (insideX - outsideX) * t;
+          camera.position.z = hidingLocker.z;
+          camera.position.y = 1.65;
+          yaw = targetYaw;
+          pitch = 0;
+
+          if (t >= 1) {
+            lockerAnimState = 'none';
+            isHiding = true;
+            hidingLocker.leftPivot.rotation.y = 0;
+            hidingLocker.rightPivot.rotation.y = 0;
+            SFX.lockerClose();
+            document.getElementById('locker-slats-overlay').classList.remove('hidden');
+            updateHeldHand();
+            if (hidingLocker.hasJack) {
+              hidingLocker.hasJack = false;
+              SFX.jumpscare();
+              showBanner('💀 ДЖЕК (JACK)! Он был в шкафу!');
+            } else {
+              showBanner('Вы спрятались в шкафу и смотрите через щели');
+            }
+          }
+        } else if (lockerAnimState === 'exiting') {
+          rightArm.position.set(0.22, -0.25, -0.45);
+          rightArm.rotation.set(1.35, 0, 0);
+
+          const openAngle = Math.sin(t * Math.PI) * 1.45;
+          hidingLocker.leftPivot.rotation.y = -openAngle;
+          hidingLocker.rightPivot.rotation.y = openAngle;
+
+          camera.position.x = insideX + (outsideX - insideX) * t;
+          camera.position.z = hidingLocker.z;
+          yaw = targetYaw;
+
+          if (t >= 1) {
+            lockerAnimState = 'none';
+            isHiding = false;
+            hidingLocker.leftPivot.rotation.y = 0;
+            hidingLocker.rightPivot.rotation.y = 0;
+            SFX.lockerClose();
+            updateHeldHand();
+            showBanner('Вы вышли из шкафа');
+          }
+        }
+      }
+      // 4. Обновление позиции камеры, дыхания в шкафу и передвижения
+      if (!isHiding && lockerAnimState === 'none') {
+        const targetH = isCrouching ? 0.9 : 1.7;
+        camera.position.y += (targetH - camera.position.y) * 0.18;
+      } else if (isHiding) {
+        // Живое покачивание камеры при взгляде через щели шкафа
+        camera.position.y = 1.65 + Math.sin(clock.elapsedTime * 2.4) * 0.018;
+      }
 
       camera.rotation.order = 'YXZ';
       camera.rotation.y = yaw;
@@ -1024,14 +1923,24 @@ let b_t = null;
       bodyRig.position.copy(camera.position);
       bodyRig.rotation.y = yaw;
 
-      if (!isHiding) {
-        const speed = (isCrouching ? 2.4 : 4.8) * dt;
+      if (speedBoostTimer > 0) speedBoostTimer -= dt;
+
+      if (!isHiding && lockerAnimState === 'none') {
+        let inputX = moveVec.x;
+        let inputY = moveVec.y;
+        if (keys['KeyW'] || keys['ArrowUp']) inputY = 1;
+        if (keys['KeyS'] || keys['ArrowDown']) inputY = -1;
+        if (keys['KeyA'] || keys['ArrowLeft']) inputX = -1;
+        if (keys['KeyD'] || keys['ArrowRight']) inputX = 1;
+
+        const baseSpeed = isCrouching ? 2.5 : (speedBoostTimer > 0 ? 7.4 : 5.0);
+        const speed = baseSpeed * dt;
         const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         const rgt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
 
         const nextPos = camera.position.clone()
-          .addScaledVector(fwd, moveVec.y * speed)
-          .addScaledVector(rgt, moveVec.x * speed);
+          .addScaledVector(fwd, inputY * speed)
+          .addScaledVector(rgt, inputX * speed);
 
         let blocked = false;
         colliders.forEach(c => {
@@ -1042,11 +1951,23 @@ let b_t = null;
         });
 
         if (!blocked) {
-          camera.position.x = Math.max(-8.2, Math.min(8.2, nextPos.x));
-          camera.position.z = nextPos.z;
+          const maxX = inLobby ? 13.5 : 8.2;
+          const minZ = inLobby ? -8.4 : -21.2;
+          const maxZ = inLobby ? 10.5 : 1.4;
+          camera.position.x = Math.max(-maxX, Math.min(maxX, nextPos.x));
+          camera.position.z = Math.max(minZ, Math.min(maxZ, nextPos.z));
+
+          if (Math.hypot(inputX, inputY) > 0.15) {
+            stepTimer -= dt * (speedBoostTimer > 0 ? 1.5 : 1.0);
+            if (stepTimer <= 0) {
+              SFX.step(isCrouching);
+              stepTimer = isCrouching ? 0.58 : 0.42;
+            }
+          }
         }
       }
 
+      // 5. Логика входа в лифты в Лобби (исправлена!)
       if (inLobby) {
         let foundElev = null;
         elevatorZoneBoxes.forEach(box => {
@@ -1059,14 +1980,17 @@ let b_t = null;
         if (foundElev && activeElevatorId !== foundElev.id) {
           activeElevatorId = foundElev.id;
           let sec = 5;
+          SFX.elevatorTick();
           showBanner(`Лифт «${foundElev.name}»: старт через ${sec} сек...`);
           clearInterval(elevatorTimer);
           elevatorTimer = setInterval(() => {
             sec--;
             if (sec > 0) {
+              SFX.elevatorTick();
               showBanner(`Лифт «${foundElev.name}»: старт через ${sec} сек...`);
             } else {
               clearInterval(elevatorTimer);
+              activeElevatorId = null;
               launchFloor(foundElev.id);
             }
           }, 1000);
@@ -1076,23 +2000,31 @@ let b_t = null;
           document.getElementById('status-banner').classList.add('hidden');
         }
       } else {
+        // 6. Взаимодействие с предметами, шкафами и дверями на этажах
         const grabBtn = document.getElementById('grab-btn');
         let nearItem = null;
         interactables.forEach(it => {
-          if (it.mesh.parent && camera.position.distanceTo(it.mesh.position) < 2.6) nearItem = it;
+          if (it.mesh.parent && camera.position.distanceTo(it.mesh.position) < 2.7) nearItem = it;
         });
 
-        if (nearItem) {
+        if (nearItem && !isHiding) {
           grabBtn.classList.remove('hidden');
           grabBtn.onclick = () => {
             if (nearItem.type === 'pickup') {
               if (addItemToSlots(nearItem.item)) {
+                SFX.pickup();
                 worldGroup.remove(nearItem.mesh);
                 showBanner(`Подобрано: ${nearItem.item.label}`);
+              } else {
+                SFX.error();
+                showBanner('Инвентарь полон!');
               }
             } else if (nearItem.onActivate) {
+              if (nearItem.type === 'knobs') SFX.pickup();
               nearItem.onActivate();
-              if (nearItem.type === 'knobs') worldGroup.remove(nearItem.mesh);
+              if (nearItem.type === 'knobs' || nearItem.type === 'timothy') {
+                worldGroup.remove(nearItem.mesh);
+              }
             }
           };
         } else {
@@ -1100,33 +2032,32 @@ let b_t = null;
         }
 
         const lockerBtn = document.getElementById('locker-btn');
-        let nearLocker = lockers.find(l => Math.hypot(camera.position.x - l.x, camera.position.z - l.z) < 2.4);
-        if (nearLocker || isHiding) {
+        let nearLocker = lockers.find(l => Math.hypot(camera.position.x - l.x, camera.position.z - l.z) < 2.5);
+        if ((nearLocker || isHiding) && lockerAnimState === 'none') {
           lockerBtn.classList.remove('hidden');
           lockerBtn.onclick = () => {
-            isHiding = !isHiding;
-            if (isHiding) {
-              camera.position.set(nearLocker.x, 1.5, nearLocker.z);
-              showBanner('Вы спрятались в шкафу');
-            } else {
-              camera.position.z += 1.2;
-              showBanner('Вы вышли из шкафа');
-            }
+            if (!isHiding && nearLocker) startLockerTransition(nearLocker, true);
+            else if (isHiding && hidingLocker) startLockerTransition(hidingLocker, false);
           };
         } else {
           lockerBtn.classList.add('hidden');
         }
 
         const unlockBtn = document.getElementById('unlock-btn');
-        if (activeDoor) {
-          const distToDoor = Math.hypot(camera.position.x, camera.position.z - activeDoor.z);
-          if (distToDoor < 2.3) {
+        if (activeDoor && !isHiding) {
+          const distToDoor = Math.hypot(camera.position.x - activeDoor.x, camera.position.z - activeDoor.z);
+          if (distToDoor < 2.5) {
             if (!activeDoor.isLocked && !activeDoor.needsGenerator) {
-              currentRoomNum++;
-              buildRoom(currentFloor, currentRoomNum);
+              unlockBtn.classList.remove('hidden');
+              unlockBtn.onclick = () => {
+                SFX.doorOpen();
+                currentRoomNum++;
+                buildRoom(currentFloor, currentRoomNum);
+              };
             } else if (activeDoor.isLocked && slot7Item) {
               unlockBtn.classList.remove('hidden');
               unlockBtn.onclick = () => {
+                SFX.unlock();
                 activeDoor.isLocked = false;
                 slot7Item = null;
                 renderSlots();
@@ -1134,25 +2065,170 @@ let b_t = null;
                 currentRoomNum++;
                 buildRoom(currentFloor, currentRoomNum);
               };
-            } else if (activeDoor.needsGenerator) {
-              showBanner('Дверь обесточена — запустите генератор!');
+            } else {
+              unlockBtn.classList.add('hidden');
             }
           } else {
             unlockBtn.classList.add('hidden');
           }
         }
-
+      }
+      // 7. Поведение и атаки всех сущностей и боссов в реальном времени
+      if (!inLobby) {
+        // Rush / Ambush / Blitz / A-60 / A-120
         if (rushActive) {
           rushTimer -= dt;
-          ambientLight.intensity = Math.random() > 0.5 ? 0.05 : 0.85;
+          if (rushMesh) {
+            rushMesh.position.z = -22 + (rushTimer / 4.6) * 38;
+          }
+          currentRoomLights.forEach(l => {
+            if (l) l.intensity = Math.random() > 0.5 ? 0.08 : 1.6;
+          });
           if (rushTimer <= 0) {
-            rushActive = false;
-            ambientLight.intensity = 0.42;
-            if (!isHiding) showBanner('💀 Rush задел вас! Прячьтесь в шкаф при мигании света.');
+            if (!isHiding) {
+              triggerJumpscare(
+                rushIsAmbush ? 'Ambush' : 'Rush',
+                'Путеводный Свет: Когда мигает свет и слышен рёв, немедленно прячьтесь в шкаф! Ambush может вернуться несколько раз.',
+                rushIsAmbush ? 0x00e676 : 0x212121
+              );
+              rushActive = false;
+            } else if (rushIsAmbush && ambushBounces > 0) {
+              ambushBounces--;
+              rushTimer = 3.6;
+              SFX.rushRoar();
+              showBanner('⚠️ AMBUSH ВОЗВРАЩАЕТСЯ! Не выходите из шкафа!');
+            } else {
+              rushActive = false;
+              if (rushMesh) { worldGroup.remove(rushMesh); rushMesh = null; }
+              currentRoomLights.forEach(l => { if (l) l.intensity = 1.4; });
+              showBanner('Сущность пронеслась мимо! Можно выходить.');
+            }
           }
         }
+
+        // Screech (нужно посмотреть на него за 3.2 секунды)
+        if (screechMesh) {
+          screechTimer -= dt;
+          const worldScreech = new THREE.Vector3();
+          screechMesh.getWorldPosition(worldScreech);
+          const dirToScreech = worldScreech.sub(camera.position).normalize();
+          const lookDir = new THREE.Vector3();
+          camera.getWorldDirection(lookDir);
+
+          if (lookDir.dot(dirToScreech) > 0.65) {
+            SFX.pickup();
+            camera.remove(screechMesh);
+            screechMesh = null;
+            showBanner('🕷️ Вы отпугнули Screech!');
+          } else if (screechTimer <= 0) {
+            camera.remove(screechMesh);
+            screechMesh = null;
+            SFX.jumpscare();
+            updateHp(-35);
+            showBanner('🕷️ SCREECH укусил вас (-35 HP)! Оглядывайтесь на «Псс!»');
+            if (playerHp <= 0) {
+              triggerJumpscare('Screech', 'Путеводный Свет: Услышав тихое «Псс!», быстро оглянитесь по сторонам, чтобы найти Screech.', 0x111111);
+            }
+          }
+        }
+
+        // Eyes / Lookman (урон если смотреть прямо на них)
+        if (eyesMesh && !isHiding) {
+          const dirToEyes = eyesMesh.position.clone().sub(camera.position).normalize();
+          const lookDir = new THREE.Vector3();
+          camera.getWorldDirection(lookDir);
+          if (lookDir.dot(dirToEyes) > 0.86) {
+            updateHp(-Math.ceil(25 * dt));
+            if (playerHp <= 0) {
+              triggerJumpscare('Eyes', 'Путеводный Свет: Не смотрите на фиолетовые глаза! Опустите камеру вниз или отвернитесь.', 0xaa00ff);
+            }
+          }
+        }
+
+        // Halt (развороты в коридоре)
+        if (haltActive) {
+          haltTimer -= dt;
+          if (Math.floor(haltTimer * 2) % 3 === 0 && !haltLookBack) {
+            haltLookBack = true;
+            SFX.flicker();
+            showBanner('👻 HALT: ПОВЕРНИСЬ НАЗАД!');
+          } else if (Math.floor(haltTimer * 2) % 3 !== 0 && haltLookBack) {
+            haltLookBack = false;
+            showBanner('👻 HALT: ИДИ ВПЕРЁД!');
+          }
+          if (haltTimer <= 0) {
+            haltActive = false;
+            showBanner('Вы прошли коридор Halt!');
+          }
+        }
+
+        // Seek / Figure / Grumble / A-90 / Giggle / Gloombats / Snare / Dread
+        roomEntities.forEach(ent => {
+          if (ent.type === 'seek' && !isHiding) {
+            ent.mesh.position.z += ent.speed * dt;
+            if (ent.mesh.position.distanceTo(camera.position) < 1.8) {
+              triggerJumpscare('Seek', 'Путеводный Свет: Бегите от Сика без остановки и приседайте под препятствиями!', 0x050505);
+            }
+          } else if (ent.type === 'figure' || ent.type === 'grumble') {
+            ent.mesh.position.x += ent.dir * 3.4 * dt;
+            if (ent.mesh.position.x > 6.5) ent.dir = -1;
+            if (ent.mesh.position.x < -6.5) ent.dir = 1;
+
+            const dist = ent.mesh.position.distanceTo(camera.position);
+            if (isHiding && dist < 4.5) {
+              hbActive = true;
+              document.getElementById('heartbeat-box').classList.remove('hidden');
+              hbPos += hbDir * 85 * dt;
+              if (hbPos >= 95) hbDir = -1;
+              if (hbPos <= 0) hbDir = 1;
+              document.getElementById('hb-cursor').style.left = hbPos + '%';
+            } else if (hbActive && (!isHiding || dist >= 4.5)) {
+              hbActive = false;
+              document.getElementById('heartbeat-box').classList.add('hidden');
+            }
+
+            if (!isHiding && !isCrouching && dist < 6.0) {
+              ent.mesh.position.lerp(camera.position, dt * 1.4);
+            }
+            if (!isHiding && dist < 1.8) {
+              triggerJumpscare(
+                ent.type === 'grumble' ? 'Grumble' : 'Figure',
+                'Путеводный Свет: Фигура слепа, но отлично слышит! Передвигайтесь только в приседе и проходите ритм-игру в шкафу.',
+                0x8b1e1e
+              );
+            }
+          } else if (ent.type === 'a90') {
+            ent.timer -= dt;
+            if (camera.position.distanceTo(ent.startPos) > 0.25 && ent.timer > 0) {
+              ent.timer = -1;
+              triggerJumpscare('A-90', 'Путеводный Свет: Когда на экране появляется знак СТОП от A-90, полностью замрите и не трогайте управление!', 0xd50000);
+            }
+          } else if (ent.type === 'giggle' && !isHiding) {
+            if (Math.hypot(camera.position.x - ent.mesh.position.x, camera.position.z - ent.mesh.position.z) < 1.6) {
+              ent.mesh.position.y = 1.7;
+              updateHp(-Math.ceil(30 * dt));
+              if (playerHp <= 0) triggerJumpscare('Giggle', 'Путеводный Свет: Светите фонариком на потолок в Шахтах, чтобы замечать Giggle заранее!', 0xf5f5f5);
+            }
+          } else if (ent.type === 'gloombats' && lightOn && !isHiding) {
+            updateHp(-Math.ceil(18 * dt));
+            if (playerHp <= 0) triggerJumpscare('Gloombats', 'Путеводный Свет: Выключайте фонарик и зажигалку, когда слышите писк летучих мышей Gloombats!', 0x37474f);
+          } else if (ent.type === 'snare' && !isHiding) {
+            if (Math.hypot(camera.position.x - ent.mesh.position.x, camera.position.z - ent.mesh.position.z) < 1.0) {
+              updateHp(-20);
+              ent.mesh.position.y = -5;
+              SFX.jumpscare();
+              showBanner('🌿 Вы наступили в капкан Snare (-20 HP)!');
+            }
+          } else if (ent.type === 'dread' && !isHiding) {
+            ent.timer -= dt;
+            if (ent.timer <= 0) {
+              triggerJumpscare('Dread', 'Путеводный Свет: Не задерживайтесь в одной комнате слишком долго — Dread приходит за теми, кто тянет время!', 0x263238);
+            }
+          }
+        });
       }
 
+      // 8. Синхронизация координат в мультиплеере
       netTimer += dt;
       if (netTimer > 0.1 && realtimeChannel) {
         netTimer = 0;
@@ -1172,3 +2248,4 @@ let b_t = null;
   </script>
 </body>
 </html>
+
