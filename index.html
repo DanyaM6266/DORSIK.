@@ -1,737 +1,625 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>DOORS Simulator</title>
-<script src="https://unpkg.com"></script>
-<style>
-* { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-body { margin: 0; padding: 0; overflow: hidden; background: rgb(10, 8, 7); font-family: 'Segoe UI', sans-serif; color: white; }
-canvas#game-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DOORS 3D — GitHub Pages Edition</title>
+  <!-- Подключение Three.js с хвостиками (+), Supabase и джойстика -->
+  <script src="https://jsdelivr.net+"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cloudflare.com"><\/script>');
+    }
+  </script>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #070504; color: #f5e6d3; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .hidden { display: none !important; }
 
-/* Чат в стиле Roblox (левый верхний угол) */
-.rbx-chat {
-    position: fixed; top: 10px; left: 10px; width: 255px; z-index: 40;
-    background: rgba(15, 18, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 10px; backdrop-filter: blur(4px); display: flex; flex-direction: column;
-}
-.rbx-chat-head {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 5px 9px; font-size: 0.78em; font-weight: bold; color: rgb(203, 213, 225);
-    border-bottom: 1px solid rgba(255,255,255,0.1); cursor: pointer;
-}
-.rbx-chat-log {
-    height: 95px; overflow-y: auto; padding: 6px 8px; font-size: 0.78em;
-    display: flex; flex-direction: column; gap: 3px; line-height: 1.3;
-}
-.rbx-chat-row { display: flex; border-top: 1px solid rgba(255,255,255,0.12); }
-.rbx-chat-row input {
-    flex: 1; background: transparent; border: none; color: white; padding: 6px 8px;
-    font-size: 0.8em; outline: none; user-select: text;
-}
-.rbx-chat-row button {
-    background: rgba(59, 130, 246, 0.75); border: none; color: white; padding: 0 10px;
-    font-weight: bold; border-radius: 0 0 9px 0; cursor: pointer;
-}
-.rbx-chat.minimized .rbx-chat-log, .rbx-chat.minimized .rbx-chat-row { display: none; }
+    /* Центральная точка-прицел */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 7px; height: 7px;
+      background: #ffffff; border-radius: 50%; transform: translate(-50%, -50%);
+      box-shadow: 0 0 6px rgba(0,0,0,0.9); pointer-events: none; z-index: 15;
+    }
 
-/* Правый верхний угол: Кнобсы, Музыка, Сеть */
-.top-right { position: fixed; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center; z-index: 50; }
-.pill {
-    background: rgba(18, 22, 30, 0.85); border: 1px solid rgba(255,255,255,0.2);
-    padding: 7px 11px; border-radius: 10px; font-size: 0.82em; font-weight: bold; color: white; cursor: pointer;
-}
-.net-btn { background: linear-gradient(180deg, rgb(37, 99, 235), rgb(29, 78, 216)); border-color: rgb(147, 197, 253); }
-.net-btn.connected { background: linear-gradient(180deg, rgb(22, 163, 74), rgb(21, 128, 61)); border-color: rgb(134, 239, 172); }
-.net-drop {
-    display: none; position: absolute; top: 38px; right: 0; width: 245px;
-    background: rgb(15, 23, 42); border: 1px solid rgb(96, 165, 250); border-radius: 11px;
-    padding: 6px; flex-direction: column; gap: 5px; box-shadow: 0 10px 25px rgba(0,0,0,0.85);
-}
-.net-drop.open { display: flex; }
-.net-drop button {
-    background: rgb(30, 41, 59); border: 1px solid rgba(255,255,255,0.12); color: white;
-    padding: 9px 10px; border-radius: 8px; font-size: 0.83em; font-weight: bold; text-align: left; cursor: pointer;
-}
+    /* Верхняя панель HUD */
+    #top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center; z-index: 20; pointer-events: none;
+    }
+    .top-group { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+    .pill {
+      background: rgba(18, 13, 9, 0.85); border: 1px solid #6e4726;
+      padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; color: #f5deb3;
+    }
+    .icon-circle-btn {
+      width: 44px; height: 44px; border-radius: 50%; background: rgba(25, 17, 11, 0.9);
+      border: 2px solid #8b5a2b; color: #f5deb3; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+    .icon-circle-btn:active { transform: scale(0.93); background: #4a2e18; }
 
-/* Баннер событий вверху по центру */
-.banner {
-    position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 30;
-    background: rgba(15, 12, 10, 0.82); border: 1px solid rgba(250, 204, 21, 0.45);
-    padding: 6px 14px; border-radius: 10px; font-size: 0.84em; font-weight: bold;
-    color: rgb(254, 240, 138); text-align: center; max-width: 90vw; pointer-events: none;
-}
+    /* Баннер уведомлений и таймера лифта */
+    #status-banner {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 12, 8, 0.92); border: 1px solid #b8860b;
+      padding: 8px 18px; border-radius: 14px; font-size: 14px; font-weight: bold;
+      color: #ffd700; z-index: 20; text-align: center; pointer-events: none;
+    }
 
-/* Сенсорный джойстик (левый нижний угол) */
-.joy-base {
-    position: fixed; bottom: 22px; left: 22px; width: 106px; height: 106px; z-index: 40;
-    background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.3);
-    border-radius: 50%; touch-action: none;
-}
-.joy-knob {
-    position: absolute; top: 31px; left: 31px; width: 40px; height: 40px;
-    background: rgba(255, 255, 255, 0.78); border-radius: 50%; pointer-events: none;
-}
+    /* Чат */
+    #chat-box {
+      position: fixed; top: 64px; left: 12px; width: 270px; height: 185px;
+      background: rgba(12, 9, 7, 0.88); border: 1px solid #6e4726; border-radius: 10px;
+      display: flex; flex-direction: column; z-index: 25; overflow: hidden;
+    }
+    #chat-messages { flex: 1; overflow-y: auto; padding: 8px; font-size: 12px; line-height: 1.4; }
+    #chat-input {
+      border: none; border-top: 1px solid #4a3018; background: #18110b;
+      color: #fff; padding: 8px; font-size: 13px; outline: none;
+    }
 
-/* Кнопки действий (правый нижний угол) */
-.action-pad {
-    position: fixed; bottom: 22px; right: 16px; z-index: 40;
-    display: flex; flex-direction: column; gap: 7px; align-items: flex-end;
-}
-.act-btn {
-    background: rgba(30, 22, 16, 0.9); border: 2px solid rgb(235, 198, 138);
-    color: white; padding: 11px 16px; border-radius: 12px; font-weight: bold; font-size: 0.88em; cursor: pointer;
-}
-.act-btn.primary { background: linear-gradient(180deg, rgb(217, 119, 6), rgb(180, 83, 9)); border-color: rgb(253, 224, 71); }
-.act-btn.purple { background: linear-gradient(180deg, rgb(124, 58, 237), rgb(91, 33, 182)); border-color: rgb(196, 181, 253); }
-.act-btn.danger { background: linear-gradient(180deg, rgb(220, 38, 38), rgb(153, 27, 27)); border-color: rgb(252, 165, 165); }
+    /* Модальные окна (Ежедневный магазин и Предзабеговый магазин в лифте) */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+      display: flex; align-items: center; justify-content: center; z-index: 40;
+    }
+    .shop-card {
+      position: relative; width: 92%; max-width: 420px; background: #1c130c;
+      border: 2px solid #9c6631; border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .close-x {
+      position: absolute; top: 12px; right: 12px; width: 34px; height: 34px;
+      border-radius: 50%; background: #3b2313; border: 1px solid #8b5a2b;
+      color: #fff; font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .shop-item {
+      background: #2a1c12; border: 1px solid #6e4726; border-radius: 10px;
+      padding: 10px; text-align: center; cursor: pointer;
+    }
+    .shop-item:active { background: #3f2a1b; }
 
-/* Модальные окна */
-.modal-bg {
-    display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82);
-    z-index: 100; align-items: center; justify-content: center; padding: 16px;
-}
-.modal-card {
-    background: rgb(20, 16, 14); border: 2px solid rgb(200, 150, 90);
-    border-radius: 14px; padding: 16px; max-width: 400px; width: 100%;
-}
-.console-card {
-    background: rgb(8, 14, 10); border: 2px solid rgb(34, 197, 94);
-    border-radius: 14px; padding: 16px; max-width: 410px; width: 100%;
-    font-family: Consolas, monospace; color: rgb(74, 222, 128);
-}
-.console-card input {
-    width: 100%; background: black; border: 1px solid rgb(34, 197, 94); color: rgb(74, 222, 128);
-    padding: 9px; margin: 8px 0; font-family: inherit; outline: none; user-select: text;
-}
-.grid-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.grid-btns button {
-    background: rgb(42, 30, 22); border: 1px solid rgb(140, 100, 65); color: white;
-    padding: 8px 10px; border-radius: 8px; font-size: 0.82em; cursor: pointer;
-}
-</style>
+    /* Джойстик и кнопки действий внизу экрана */
+    #joystick-zone {
+      position: fixed; bottom: 95px; left: 20px; width: 130px; height: 130px; z-index: 20;
+    }
+    #right-controls {
+      position: fixed; bottom: 95px; right: 20px; display: flex;
+      align-items: flex-end; gap: 12px; z-index: 20;
+    }
+    .context-btn {
+      width: 58px; height: 58px; border-radius: 50%; background: rgba(35, 24, 15, 0.92);
+      border: 2px solid #d4af37; color: #fff; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    }
+    /* Большая круглая кнопка приседания с человечком */
+    #crouch-btn {
+      width: 76px; height: 76px; border-radius: 50%; background: rgba(30, 20, 12, 0.92);
+      border: 3px solid #a67038; color: #f5deb3; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.7);
+    }
+    #crouch-btn.active { background: #7a4b22; border-color: #ffd700; }
+
+    /* Панель слотов строго внизу экрана (скрыта в лобби!) */
+    #inventory-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; z-index: 25;
+    }
+    .slot {
+      width: 52px; height: 52px; background: rgba(18, 13, 9, 0.88);
+      border: 2px solid #5e3d20; border-radius: 10px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-size: 10px; color: #f5deb3;
+      text-align: center; cursor: pointer; position: relative;
+    }
+    .slot.active { border-color: #ffd700; box-shadow: 0 0 12px rgba(255, 215, 0, 0.65); background: rgba(55, 38, 22, 0.95); }
+    .slot.slot-7 { border-color: #d4af37; background: rgba(45, 32, 12, 0.92); }
+    .slot-num { position: absolute; top: 2px; left: 5px; font-size: 9px; opacity: 0.6; }
+
+    /* Кат-сцена */
+    #cutscene-overlay {
+      position: fixed; inset: 0; background: #000; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 20px;
+    }
+  </style>
 </head>
 <body>
+  <div id="crosshair"></div>
 
-<canvas id="game-canvas"></canvas>
-
-<div class="rbx-chat" id="rbx-chat">
-    <div class="rbx-chat-head" onclick="document.getElementById('rbx-chat').classList.toggle('minimized')">
-        <span>💬 Чат (<span id="players-count">1</span>)</span>
-        <span>▼</span>
+  <!-- Верхняя панель -->
+  <div id="top-bar">
+    <div class="top-group">
+      <div class="pill" id="location-pill">Лобби</div>
+      <div class="pill">Ручки: <span id="knobs-count">250</span></div>
     </div>
-    <div class="rbx-chat-log" id="chat-log">
-        <div><strong style="color:rgb(96,165,250);">[Система]:</strong> Бегай джойстиком и заходи в лифт!</div>
+    <div class="top-group">
+      <!-- Круглая кнопка корзины ежедневного магазина (только в лобби) -->
+      <button id="lobby-shop-btn" class="icon-circle-btn" title="Магазин">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+      </button>
+      <button id="chat-toggle-btn" class="icon-circle-btn" title="Чат">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+      </button>
+      <button id="fullscreen-btn" class="icon-circle-btn" title="Полный экран">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+      </button>
     </div>
-    <div class="rbx-chat-row">
-        <input type="text" id="chat-input" placeholder="Написать..." onkeydown="if(event.key==='Enter') sendChat()">
-        <button id="chat-send" onclick="sendChat()">➤</button>
+  </div>
+
+  <div id="status-banner" class="hidden"></div>
+
+  <!-- Окно чата -->
+  <div id="chat-box" class="hidden">
+    <div id="chat-messages"></div>
+    <input type="text" id="chat-input" placeholder="Сообщение..." />
+  </div>
+
+  <!-- Ежедневный магазин в лобби (закрывается на крестик сверху) -->
+  <div id="daily-shop-modal" class="modal-overlay hidden">
+    <div class="shop-card">
+      <button class="close-x" id="close-daily-shop">✕</button>
+      <h3>Ежедневный магазин</h3>
+      <p style="font-size:12px; opacity:0.8; margin-top:4px;" id="daily-shop-date"></p>
+      <div class="shop-grid" id="daily-shop-items"></div>
     </div>
-</div>
+  </div>
 
-<div class="top-right">
-    <div class="pill">🔘 <span id="knobs-val">100</span></div>
-    <button class="pill" id="music-btn" onclick="toggleMusic()">🔇</button>
-    <button class="pill net-btn" id="net-btn" onclick="toggleNetDrop(event)">🌐 Сеть</button>
-    <div class="net-drop" id="net-drop">
-        <button onclick="connectAnyServer()">Подключиться к любому серверу 🌐</button>
-        <button onclick="openConsole()">Консоль 💿</button>
+  <!-- Предзабеговый магазин в лифте перед отправкой на локацию -->
+  <div id="prerun-shop-modal" class="modal-overlay hidden">
+    <div class="shop-card">
+      <h3>Магазин перед забегом (Лифт)</h3>
+      <p style="font-size:12px; opacity:0.8; margin-top:4px;">Закупитесь перед открытием дверей этажа</p>
+      <div class="shop-grid" id="prerun-shop-items"></div>
+      <button id="prerun-ready-btn" style="width:100%; margin-top:14px; padding:12px; background:#5c3a1d; color:#ffd700; border:2px solid #d4af37; border-radius:10px; font-weight:bold; cursor:pointer;">
+        Готово — начать забег
+      </button>
     </div>
-</div>
+  </div>
 
-<div class="banner" id="banner">Подойди к лифту и нажми «Войти в лифт»</div>
+  <!-- Экран кат-сцены -->
+  <div id="cutscene-overlay" class="hidden">
+    <h2 id="cutscene-title" style="color:#ffd700; margin-bottom:10px;"></h2>
+    <p id="cutscene-sub" style="color:#ccc; font-size:15px;"></p>
+  </div>
 
-<div class="joy-base" id="joy-base"><div class="joy-knob" id="joy-knob"></div></div>
+  <!-- Джойстик -->
+  <div id="joystick-zone"></div>
 
-<div class="action-pad" id="lobby-pad">
-    <button class="act-btn primary" id="lobby-act-btn" style="display:none;" onclick="triggerLobbyZone()">🛗 Войти в лифт</button>
-</div>
+  <!-- Кнопки справа внизу -->
+  <div id="right-controls">
+    <!-- Кнопка переключения света (фонарик/зажигалка) -->
+    <button id="light-toggle-btn" class="context-btn hidden" title="Вкл/Выкл свет">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffd700" stroke-width="2">
+        <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
+      </svg>
+    </button>
 
-<div class="action-pad" id="game-pad" style="display:none;">
-    <button class="act-btn primary" onclick="openNextDoor()">🚪 Открыть дверь</button>
-    <button class="act-btn" id="hide-btn" onclick="toggleHide()">🗄 В шкаф</button>
-    <button class="act-btn purple" id="spec-btn" onclick="handleSpecial()">🌀 Телепорт (-5)</button>
-    <button class="act-btn danger" onclick="exitToLobby()">🔙 В лобби</button>
-</div>
+    <!-- Кнопка подбора предмета (иконка руки) -->
+    <button id="grab-btn" class="context-btn hidden" title="Взять">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+        <path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/>
+        <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+      </svg>
+    </button>
 
-<div class="modal-bg" id="zone-modal" onclick="if(event.target===this) this.style.display='none'">
-    <div class="modal-card">
-        <h3 id="z-title" style="margin:0; color:rgb(253,224,71);">Меню</h3>
-        <div id="z-body"></div>
-        <button class="act-btn danger" style="width:100%; margin-top:8px;" onclick="document.getElementById('zone-modal').style.display='none'">Закрыть</button>
-    </div>
-</div>
+    <!-- Круглая кнопка ключа у запертой двери -->
+    <button id="unlock-btn" class="context-btn hidden" title="Открыть ключом">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffd700" stroke-width="2.2">
+        <circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6M15.5 7.5l3 3"/>
+      </svg>
+    </button>
 
-<div class="modal-bg" id="console-modal" onclick="if(event.target===this) this.style.display='none'">
-    <div class="console-card">
-        <div style="font-weight:bold;">>_ КОНСОЛЬ СЕРВЕРОВ (1–30)</div>
-        <div style="font-size:0.78em; margin-top:4px; opacity:0.85;">connect."server:12" | unconnect."server:12" | unblock."server:12"</div>
-        <input type="text" id="console-input" placeholder='connect."server:12"' onkeydown="if(event.key==='Enter') runConsoleCmd()">
-        <div id="console-log" style="font-size:0.82em; min-height:20px; margin-bottom:8px;"></div>
-        <div style="display:flex; gap:8px;">
-            <button class="act-btn primary" style="flex:1;" onclick="runConsoleCmd()">Выполнить</button>
-            <button class="act-btn danger" onclick="document.getElementById('console-modal').style.display='none'">Закрыть</button>
-        </div>
-    </div>
-</div>
+    <!-- Кнопка шкафа (человечек слева от шкафа открывает его) -->
+    <button id="locker-btn" class="context-btn hidden" title="Шкаф">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+        <rect x="13" y="3" width="8" height="18" rx="1"/>
+        <circle cx="6" cy="7" r="2.2" fill="#fff"/>
+        <rect x="4" y="10" width="4" height="6" rx="1" fill="#fff"/>
+        <path d="M8 11l5 1"/>
+      </svg>
+    </button>
 
-<div class="modal-bg" id="death-modal">
-    <div class="modal-card" style="text-align:center; background:rgb(14,18,28); border-color:rgb(96,185,255);">
-        <h2 id="death-title" style="margin:6px 0; color:rgb(147,197,253);">Guiding Light</h2>
-        <p id="death-reason" style="font-size:0.9em;"></p>
-        <button class="pill net-btn" style="width:100%; padding:10px;" onclick="document.getElementById('death-modal').style.display='none'; exitToLobby();">В лобби</button>
-    </div>
-</div>
-<script>
-let mode = 'lobby';
-let knobs = 100;
-let unlockedSkins = new Array('default');
-let equippedSkin = 'default';
-let usedPromos = new Array();
-let hasCrucifix = false;
+    <!-- Большая круглая кнопка приседания с квадратным человечком -->
+    <button id="crouch-btn" title="Присесть">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#f5deb3" stroke-width="2">
+        <circle cx="12" cy="6" r="2.5" fill="#f5deb3"/>
+        <rect x="9" y="9.5" width="6" height="5.5" rx="1" fill="#f5deb3"/>
+        <path d="M9 15l-2 4h3M15 15l2 4h-3" stroke-width="2.4"/>
+      </svg>
+    </button>
+  </div>
 
-const skins = new Array(
-    { id: 'default', name: 'Обычный', cost: 0, body: 'rgb(52, 73, 94)', head: 'rgb(245, 208, 169)' },
-    { id: 'gold', name: 'Золотой VIP', cost: 80, body: 'rgb(212, 175, 55)', head: 'rgb(254, 240, 138)' },
-    { id: 'rooftop', name: 'Смотритель Крыши', cost: 120, body: 'rgb(30, 58, 138)', head: 'rgb(147, 197, 253)' },
-    { id: 'cyber', name: 'Неон Кибер', cost: 180, body: 'rgb(124, 58, 237)', head: 'rgb(45, 212, 191)' }
-);
+  <!-- Нижняя панель слотов (строго скрыта в лобби!) -->
+  <div id="inventory-bar" class="hidden">
+    <div class="slot" data-slot="0"><span class="slot-num">1</span><span class="slot-lbl"></span></div>
+    <div class="slot" data-slot="1"><span class="slot-num">2</span><span class="slot-lbl"></span></div>
+    <div class="slot" data-slot="2"><span class="slot-num">3</span><span class="slot-lbl"></span></div>
+    <div class="slot" data-slot="3"><span class="slot-num">4</span><span class="slot-lbl"></span></div>
+    <div class="slot" data-slot="4"><span class="slot-num">5</span><span class="slot-lbl"></span></div>
+    <div class="slot" data-slot="5"><span class="slot-num">6</span><span class="slot-lbl"></span></div>
+    <!-- Отдельный 7-й слот для ключей и книг Библиотеки -->
+    <div class="slot slot-7 hidden" id="slot-7"><span class="slot-num">7</span><span class="slot-lbl"></span></div>
+  </div>
+  <script>
+    // === 1. НАСТРОЙКА THREE.JS И ПРАВИЛЬНЫХ ПРОПОРЦИЙ ===
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070504, 0.032);
 
-function setBanner(txt) { document.getElementById('banner').textContent = txt; }
-function updateKnobs() { document.getElementById('knobs-val').textContent = knobs; }
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
 
-// Музыка магазина DOORS и звуки
-let musicOn = false;
-let musicInt = null;
-let mStep = 0;
-let audioCtx = null;
-
-function getAudio() {
-    if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-}
-
-function toggleMusic() {
-    musicOn = !musicOn;
-    document.getElementById('music-btn').textContent = musicOn ? '🔊' : '🔇';
-    if (musicOn) {
-        getAudio();
-        clearInterval(musicInt);
-        musicInt = setInterval(function() {
-            const ctx = getAudio();
-            if (!ctx) return;
-            const notes = new Array(261.63, 329.63, 392.00, 493.88, 440.00, 392.00, 329.63, 293.66);
-            const osc = ctx.createOscillator();
-            const g = ctx.createGain();
-            osc.type = mode === 'lobby' ? 'triangle' : 'sine';
-            const f = notes.at(mStep % notes.length);
-            osc.frequency.setValueAtTime(mode === 'lobby' ? f : f * 0.45, ctx.currentTime);
-            g.gain.setValueAtTime(0.12, ctx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.34);
-            osc.connect(g); g.connect(ctx.destination);
-            osc.start(); osc.stop(ctx.currentTime + 0.35);
-            mStep++;
-        }, 380);
-    } else {
-        clearInterval(musicInt);
-    }
-}
-
-function playSfx(loud) {
-    const ctx = getAudio();
-    if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(loud ? 95 : 130, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(loud ? 32 : 60, ctx.currentTime + 0.5);
-    g.gain.setValueAtTime(loud ? 0.5 : 0.2, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
-    osc.connect(g); g.connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + 0.56);
-}
-
-// Чат как в Roblox
-let chatMuted = false;
-let playerName = 'Игрок_' + Math.floor(100 + Math.random() * 899);
-
-function addChat(sender, text, color) {
-    const log = document.getElementById('chat-log');
-    const div = document.createElement('div');
-    div.innerHTML = '<strong style="color:' + (color || 'white') + ';">' + sender + ':</strong> ' + text;
-    log.appendChild(div);
-    log.scrollTop = log.scrollHeight;
-}
-
-function sendChat() {
-    if (chatMuted) return;
-    const inp = document.getElementById('chat-input');
-    const txt = inp.value.trim();
-    if (!txt) return;
-    inp.value = '';
-    const bad = new Array('бля', 'сук', 'хуй', 'пизд', 'еба', 'ёба', 'наху', 'пидор', 'мудак', 'дебил', 'даун', 'лох', 'fuck', 'shit', 'bitch');
-    if (bad.some(function(w) { return txt.toLowerCase().includes(w); })) {
-        chatMuted = true; inp.disabled = true; inp.placeholder = 'Бан чата!';
-        addChat('Система', 'Чат заблокирован за плохие слова!', 'rgb(248,113,113)');
-        return;
-    }
-    addChat(playerName, txt, 'rgb(147,197,253)');
-    broadcast({ type: 'chat', sender: playerName, text: txt });
-}
-
-// Сеть и Консоль
-let peer = null;
-let conns = new Array();
-let remotePlayers = {};
-let srvNum = 0;
-let blockedServers = new Array();
-
-try {
-    const sb = localStorage.getItem('doors_blocked_srv');
-    if (sb) blockedServers = JSON.parse(sb);
-} catch (e) {}
-
-function toggleNetDrop(e) {
-    if (e) e.stopPropagation();
-    document.getElementById('net-drop').classList.toggle('open');
-}
-
-document.addEventListener('click', function(e) {
-    const d = document.getElementById('net-drop');
-    if (d && !d.contains(e.target) && e.target.id !== 'net-btn') d.classList.remove('open');
-});
-
-function connectAnyServer() {
-    document.getElementById('net-drop').classList.remove('open');
-    if (!navigator.onLine) { addChat('Сеть', '❌ Ошибка 1: Не удалось подключиться к серверу.', 'rgb(248,113,113)'); return; }
-    const free = new Array();
-    for (let i = 1; i <= 30; i++) { if (!blockedServers.includes(i)) free.push(i); }
-    if (!free.length) { addChat('Сеть', '❌ Ошибка 404: Сервер не найден', 'rgb(248,113,113)'); return; }
-    connectServer(free.at(Math.floor(Math.random() * free.length)), false);
-}
-
-function openConsole() {
-    document.getElementById('net-drop').classList.remove('open');
-    const modal = document.getElementById('console-modal');
-    const log = document.getElementById('console-log');
-    const inp = document.getElementById('console-input');
-    if (!modal || !log || !inp || document.readyState === 'loading') {
-        addChat('Система', '❌ Ошибка 678: Открытие консоли неуспешно.', 'rgb(248,113,113)');
-        setBanner('❌ Ошибка 678: Открытие консоли неуспешно.');
-        return;
-    }
-    log.textContent = '';
-    modal.style.display = 'flex';
-    inp.focus();
-}
-
-function setCLog(msg, ok) {
-    const log = document.getElementById('console-log');
-    log.style.color = ok ? 'rgb(74, 222, 128)' : 'rgb(248, 113, 113)';
-    log.textContent = msg;
-}
-
-function runConsoleCmd() {
-    const raw = document.getElementById('console-input').value.trim();
-    const m = raw.match(/^(connect|unconnect|unblock)\."server:(-?\d+)"$/);
-    if (!m) { setCLog('❌ Неверный синтаксис: выполнение команды не распознано', false); return; }
-    const cmd = m.at(1);
-    const num = parseInt(m.at(2), 10);
-    if (isNaN(num) || num < 1 || num > 30) { setCLog('❌ Ошибка 404: Сервер не найден', false); return; }
-
-    try {
-        if (cmd === 'unconnect') {
-            if (!blockedServers.includes(num)) blockedServers.push(num);
-            try { localStorage.setItem('doors_blocked_srv', JSON.stringify(blockedServers)); } catch (e) {}
-            if (srvNum === num) { srvNum = 0; document.getElementById('net-btn').classList.remove('connected'); document.getElementById('net-btn').textContent = '🌐 Сеть'; }
-            setCLog('☑️ Выполнение успешно завершено.', true);
-        } else if (cmd === 'unblock') {
-            blockedServers = blockedServers.filter(function(x) { return x !== num; });
-            try { localStorage.setItem('doors_blocked_srv', JSON.stringify(blockedServers)); } catch (e) {}
-            setCLog('☑️ Выполнение успешно завершено.', true);
-        } else if (cmd === 'connect') {
-            if (blockedServers.includes(num)) { setCLog('❌ Ошибка 404: Сервер не найден', false); return; }
-            if (!navigator.onLine) { setCLog('❌ Ошибка 1: Не удалось подключиться к серверу.', false); return; }
-            setCLog('☑️ Выполнение успешно завершено.', true);
-            setTimeout(function() { document.getElementById('console-modal').style.display = 'none'; connectServer(num, true); }, 450);
-        }
-    } catch (e) {
-        setCLog('❌ Ошибка 52: Завершение выполнение команды некорректно.', false);
-    }
-}
-
-function connectServer(num, fromCon) {
-    if (blockedServers.includes(num)) { if (fromCon) setCLog('❌ Ошибка 404: Сервер не найден', false); addChat('Сеть', '❌ Ошибка 404: Сервер не найден', 'rgb(248,113,113)'); return; }
-    if (!navigator.onLine) { if (fromCon) setCLog('❌ Ошибка 1: Не удалось подключиться к серверу.', false); addChat('Сеть', '❌ Ошибка 1: Не удалось подключиться к серверу.', 'rgb(248,113,113)'); return; }
-    if (peer) { try { peer.destroy(); } catch (e) {} }
-    conns = new Array(); remotePlayers = {}; srvNum = num;
-    const id = 'danyam-doors-rbx-' + num;
-
-    function doneUI() {
-        const b = document.getElementById('net-btn');
-        b.classList.add('connected'); b.textContent = '🟢 #' + num;
-        document.getElementById('players-count').textContent = 1 + conns.length;
-        addChat('Сеть', 'Подключено к Серверу #' + num, 'rgb(74,222,128)');
-    }
-
-    if (typeof Peer === 'undefined') { doneUI(); return; }
-    try {
-        peer = new Peer(id);
-        peer.on('open', doneUI);
-        peer.on('connection', setupConn);
-        peer.on('error', function(err) {
-            if (err && err.type === 'unavailable-id') {
-                peer = new Peer();
-                peer.on('open', function() { const c = peer.connect(id); setupConn(c); doneUI(); });
-            } else {
-                addChat('Сеть', '❌ Ошибка 52: Завершение выполнение команды некорректно.', 'rgb(248,113,113)');
-            }
-        });
-    } catch (e) { doneUI(); }
-}
-
-function setupConn(c) {
-    conns.push(c);
-    document.getElementById('players-count').textContent = 1 + conns.length;
-    c.on('data', function(d) {
-        if (!d) return;
-        if (d.type === 'chat') { addChat(d.sender, d.text, 'rgb(253,224,71)'); broadcast(d, c); }
-        else if (d.type === 'move') { remotePlayers[d.sender] = { x: d.x, skin: d.skin }; broadcast(d, c); }
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
     });
-    c.on('close', function() { conns = conns.filter(function(x) { return x !== c; }); document.getElementById('players-count').textContent = 1 + conns.length; });
-}
 
-function broadcast(data, skip) { conns.forEach(function(c) { if (c !== skip && c.open) { try { c.send(data); } catch (e) {} } }); }
-let playerX = 360;
-let joyDX = 0;
-let nearZone = null;
-let savedTpFloor = null;
-let savedTpDoor = 0;
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+    scene.add(ambientLight);
 
-const joyBase = document.getElementById('joy-base');
-const joyKnob = document.getElementById('joy-knob');
-let joyActive = false;
+    const playerLight = new THREE.PointLight(0xffdfa8, 0, 18);
+    camera.add(playerLight);
+    scene.add(camera);
 
-function handleJoyMove(clientX) {
-    const rect = joyBase.getBoundingClientRect();
-    const center = rect.left + rect.width / 2;
-    const raw = clientX - center;
-    const clamped = Math.max(-34, Math.min(34, raw));
-    joyKnob.style.transform = 'translateX(' + clamped + 'px)';
-    joyDX = clamped / 34;
-}
+    // === 2. 3D-МОДЕЛЬ ТЕЛА, РУК И НОГ ОТ ПЕРВОГО ЛИЦА ===
+    // Руки опущены вниз вдоль корпуса и видны только при взгляде вниз или при экипировке предмета
+    const bodyRig = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d });
+    const torsoMat = new THREE.MeshStandardMaterial({ color: 0x2b547e });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e242b });
 
-joyBase.addEventListener('pointerdown', function(e) { joyActive = true; joyBase.setPointerCapture(e.pointerId); handleJoyMove(e.clientX); });
-joyBase.addEventListener('pointermove', function(e) { if (joyActive) handleJoyMove(e.clientX); });
-joyBase.addEventListener('pointerup', function() { joyActive = false; joyDX = 0; joyKnob.style.transform = 'translateX(0px)'; });
-joyBase.addEventListener('pointercancel', function() { joyActive = false; joyDX = 0; joyKnob.style.transform = 'translateX(0px)'; });
+    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.28), torsoMat);
+    torsoMesh.position.set(0, -0.58, -0.05);
+    bodyRig.add(torsoMesh);
 
-window.addEventListener('keydown', function(e) {
-    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'ф') joyDX = -1;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'в') joyDX = 1;
-});
-window.addEventListener('keyup', function(e) {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'a' || e.key === 'd' || e.key === 'ф' || e.key === 'в') joyDX = 0;
-});
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), legMat);
+    leftLeg.position.set(-0.15, -1.2, -0.05);
+    bodyRig.add(leftLeg);
 
-const zones = new Array(
-    { x: 90, type: 'shop', label: '🛒 Магазин (Крест)', color: 'rgb(147, 51, 234)' },
-    { x: 185, type: 'skins', label: '👕 Скины за кнобсы', color: 'rgb(234, 179, 8)' },
-    { x: 280, type: 'promo', label: '🎁 Промокоды', color: 'rgb(16, 185, 129)' },
-    { x: 380, type: 'floor', floor: 'rooftop', label: '🛗 Лифт: The Rooftop', color: 'rgb(59, 130, 246)' },
-    { x: 475, type: 'floor', floor: 'hotel', label: '🛗 Лифт: The Hotel', color: 'rgb(180, 120, 60)' },
-    { x: 570, type: 'floor', floor: 'archives', label: '🛗 Лифт: The Archives', color: 'rgb(202, 138, 4)' },
-    { x: 665, type: 'more', label: '🛗 Другие лифты', color: 'rgb(239, 68, 68)' }
-);
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), legMat);
+    rightLeg.position.set(0.15, -1.2, -0.05);
+    bodyRig.add(rightLeg);
 
-function triggerLobbyZone() {
-    if (!nearZone) return;
-    if (nearZone.type === 'floor') { enterElevator(nearZone.floor, 1); return; }
-    if (nearZone.type === 'tp') { enterElevator(savedTpFloor, savedTpDoor); return; }
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), skinMat);
+    leftArm.position.set(-0.38, -0.58, -0.05);
+    bodyRig.add(leftArm);
 
-    const m = document.getElementById('zone-modal');
-    const t = document.getElementById('z-title');
-    const b = document.getElementById('z-body');
-    m.style.display = 'flex';
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.6, 0.18), skinMat);
+    rightArm.position.set(0.38, -0.58, -0.05);
+    bodyRig.add(rightArm);
 
-    if (nearZone.type === 'shop') {
-        t.textContent = '🛒 Магазин за кнобсы';
-        b.innerHTML = '<div class="grid-btns"><button onclick="buyCrucifix()">✝️ Крест (80 🔘)</button></div><div style="font-size:0.85em;">Крест в инвентаре: ' + (hasCrucifix ? 'Да' : 'Нет') + '</div>';
-    } else if (nearZone.type === 'skins') {
-        t.textContent = '👕 Скины за кнобсы';
-        b.innerHTML = '<div class="grid-btns" id="sk-grid"></div>';
-        renderSkins();
-    } else if (nearZone.type === 'promo') {
-        t.textContent = '🎁 Промокоды (ROOFTOP, DANYAM, DOORS2026)';
-        b.innerHTML = '<div class="rbx-chat-row" style="margin-top:8px;border:1px solid gray;border-radius:8px;"><input id="p-inp" placeholder="Код..."><button onclick="usePromo()">ОК</button></div><div id="p-res" style="margin-top:6px;font-size:0.85em;"></div>';
-    } else if (nearZone.type === 'more') {
-        t.textContent = '🛗 Выберите лифт';
-        b.innerHTML = '<div class="grid-btns">'
-            + '<button onclick="document.getElementById(\'zone-modal\').style.display=\'none\';enterElevator(\'mines\',1)">The Mines (100)</button>'
-            + '<button onclick="document.getElementById(\'zone-modal\').style.display=\'none\';enterElevator(\'outdoors\',1)">The Outdoors (36)</button>'
-            + '<button onclick="document.getElementById(\'zone-modal\').style.display=\'none\';enterElevator(\'backdoor\',1)">The Backdoor (50)</button>'
-            + '<button onclick="document.getElementById(\'zone-modal\').style.display=\'none\';enterElevator(\'stairwell\',1)">The Stairwell (100)</button>'
-            + '</div>';
+    const heldProp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8),
+      new THREE.MeshStandardMaterial({ color: 0x222222 })
+    );
+    heldProp.rotation.x = Math.PI / 2;
+    heldProp.position.set(0, -0.25, -0.18);
+    heldProp.visible = false;
+    rightArm.add(heldProp);
+
+    scene.add(bodyRig);
+
+    // === 3. СОСТОЯНИЕ ИГРОКА И СТРОГАЯ ЛОГИКА СЛОТОВ ===
+    let knobs = 250;
+    let inLobby = true;
+    let currentFloor = 'lobby';
+    let currentRoomNum = 0;
+    let isCrouching = false;
+    let isHiding = false;
+    let lightOn = false;
+
+    // Стартовый инвентарь строго пуст!
+    const inventory = [null, null, null, null, null, null];
+    let equippedSlot = null;
+    let slot7Item = null; // Отдельный 7-й слот для ключей и книг
+
+    function addItemToSlots(item) {
+      if (item.isSlot7) {
+        slot7Item = item;
+        renderSlots();
+        return true;
+      }
+      const idx = inventory.findIndex(x => x === null);
+      if (idx === -1) return false;
+      inventory[idx] = item;
+      renderSlots();
+      return true;
     }
-}
 
-function buyCrucifix() {
-    if (knobs < 80 || hasCrucifix) return;
-    knobs -= 80; hasCrucifix = true; updateKnobs();
-    document.getElementById('zone-modal').style.display = 'none';
-    setBanner('✝️ Вы купили Крест!');
-}
+    function renderSlots() {
+      const bar = document.getElementById('inventory-bar');
+      if (inLobby) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
 
-function renderSkins() {
-    const g = document.getElementById('sk-grid');
-    if (!g) return;
-    g.innerHTML = '';
-    skins.forEach(function(s) {
-        const own = unlockedSkins.includes(s.id);
-        const btn = document.createElement('button');
-        btn.textContent = equippedSkin === s.id ? '✅ ' + s.name : (own ? s.name : s.name + ' (' + s.cost + ' 🔘)');
-        btn.onclick = function() {
-            if (own) { equippedSkin = s.id; renderSkins(); }
-            else if (knobs >= s.cost) { knobs -= s.cost; unlockedSkins.push(s.id); equippedSkin = s.id; updateKnobs(); renderSkins(); }
-        };
-        g.appendChild(btn);
+      document.querySelectorAll('#inventory-bar .slot[data-slot]').forEach((el, i) => {
+        const it = inventory[i];
+        el.querySelector('.slot-lbl').textContent = it ? it.label : '';
+        el.classList.toggle('active', equippedSlot === i);
+      });
+
+      const s7 = document.getElementById('slot-7');
+      if (slot7Item) {
+        s7.classList.remove('hidden');
+        s7.querySelector('.slot-lbl').textContent = slot7Item.label;
+      } else {
+        s7.classList.add('hidden');
+      }
+
+      updateHeldHand();
+    }
+
+    function updateHeldHand() {
+      const item = equippedSlot !== null ? inventory[equippedSlot] : null;
+      const lightBtn = document.getElementById('light-toggle-btn');
+
+      if (!item) {
+        // Руки опущены вниз вдоль корпуса
+        rightArm.position.set(0.38, -0.58, -0.05);
+        rightArm.rotation.x = 0;
+        heldProp.visible = false;
+        lightOn = false;
+        playerLight.intensity = 0;
+        lightBtn.classList.add('hidden');
+        return;
+      }
+
+      // Рука поднимается в поле зрения только когда предмет взят в слот
+      rightArm.position.set(0.32, -0.25, -0.35);
+      rightArm.rotation.x = 1.15;
+      heldProp.visible = true;
+
+      if (item.isLightSource) {
+        lightBtn.classList.remove('hidden');
+        playerLight.intensity = lightOn ? (item.id === 'flashlight' ? 2.6 : 1.4) : 0;
+      } else {
+        lightBtn.classList.add('hidden');
+        lightOn = false;
+        playerLight.intensity = 0;
+      }
+    }
+
+    // Клики по слотам строго по правилам DOORS
+    document.querySelectorAll('#inventory-bar .slot[data-slot]').forEach(el => {
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const idx = parseInt(el.dataset.slot, 10);
+        // 1. Пустой слот -> ничего не происходит, текущий предмет не убирается
+        if (!inventory[idx]) return;
+        // 3. Повторное нажатие на активный слот -> убирает предмет из рук
+        if (equippedSlot === idx) {
+          equippedSlot = null;
+        } else {
+          // 2. Нажатие на слот с предметом -> берёт предмет в руки
+          equippedSlot = idx;
+          lightOn = false;
+        }
+        renderSlots();
+      });
     });
-}
 
-function usePromo() {
-    const code = document.getElementById('p-inp').value.trim().toUpperCase();
-    const res = document.getElementById('p-res');
-    if (!code || usedPromos.includes(code)) { res.textContent = 'Код недействителен!'; return; }
-    if (code === 'ROOFTOP' || code === 'DANYAM' || code === 'DOORS2026') {
-        usedPromos.push(code); knobs += 150; updateKnobs(); res.textContent = '🎉 +150 кнобсов!';
-    } else res.textContent = 'Неверный код!';
-}
-let activeFloor = 'rooftop';
-let door = 1;
-let hidden = false;
-let turnedAway = false;
-let termLocked = false;
-let bossBombs = 0;
-let monster = null;
-let mTimer = null;
+    document.getElementById('light-toggle-btn').onclick = () => {
+      lightOn = !lightOn;
+      updateHeldHand();
+    };
+  </script>
+  <script>
+    // === 4. ПОДКЛЮЧЕНИЕ SUPABASE REALTIME (ВСТАВЬТЕ СВОИ КЛЮЧИ НИЖЕ) ===
+    const SUPABASE_URL = 'ВСТАВЬТЕ_СЮДА_ВАШ_SUPABASE_URL';
+    const SUPABASE_KEY = 'ВСТАВЬТЕ_СЮДА_ВАШ_SUPABASE_ANON_KEY';
 
-const floors = {
-    rooftop: { name: 'The Rooftop', total: 7800, wall: 'rgb(14, 22, 42)' },
-    hotel: { name: 'The Hotel', total: 100, wall: 'rgb(58, 36, 22)' },
-    mines: { name: 'The Mines', total: 100, wall: 'rgb(34, 40, 48)' },
-    outdoors: { name: 'The Outdoors', total: 36, wall: 'rgb(18, 38, 26)' },
-    archives: { name: 'The Archives', total: 1300, wall: 'rgb(54, 46, 20)' },
-    backdoor: { name: 'The Backdoor', total: 50, wall: 'rgb(56, 18, 18)' },
-    stairwell: { name: 'The Stairwell', total: 100, wall: 'rgb(28, 28, 34)' }
-};
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    const playerId = 'Игрок_' + Math.floor(100 + Math.random() * 900);
+    const otherPlayers = {};
 
-function getDoorLabel() {
-    if (activeFloor === 'rooftop') {
-        const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const sec = abc.charAt(Math.min(25, Math.floor((door - 1) / 300)));
-        return sec + '-' + (((door - 1) % 300) + 1) + (sec === 'O' ? ' [Радиовышка]' : '');
+    function initSupabase() {
+      if (!SUPABASE_URL.startsWith('http')) return;
+      supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      realtimeChannel = supabaseClient.channel('doors-realtime-room', {
+        config: { broadcast: { self: false } }
+      });
+
+      realtimeChannel
+        .on('broadcast', { event: 'pos' }, ({ payload }) => {
+          if (!otherPlayers[payload.id]) {
+            const m = new THREE.Mesh(
+              new THREE.BoxGeometry(0.6, 1.7, 0.4),
+              new THREE.MeshStandardMaterial({ color: 0x3b82f6 })
+            );
+            scene.add(m);
+            otherPlayers[payload.id] = m;
+          }
+          otherPlayers[payload.id].position.set(payload.x, payload.y - 0.85, payload.z);
+          otherPlayers[payload.id].rotation.y = payload.yaw;
+        })
+        .on('broadcast', { event: 'chat' }, ({ payload }) => {
+          addChatLine(payload.sender, payload.text);
+        })
+        .subscribe();
     }
-    if (activeFloor === 'archives') {
-        const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        return abc.charAt(Math.min(25, Math.floor((door - 1) / 50))) + '-' + door;
+
+    function addChatLine(sender, text) {
+      const box = document.getElementById('chat-messages');
+      const line = document.createElement('div');
+      line.innerHTML = `<strong style="color:#ffd700">${sender}:</strong> ${text}`;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
     }
-    return String(door).padStart(4, '0');
-}
 
-function enterElevator(fl, startD) {
-    playSfx(false);
-    setBanner('🛗 Лифт едет на ' + floors[fl].name + '...');
-    setTimeout(function() {
-        mode = 'game'; activeFloor = fl; door = startD || 1;
-        hidden = false; turnedAway = false; termLocked = false; bossBombs = 0; monster = null;
-        document.getElementById('lobby-pad').style.display = 'none';
-        document.getElementById('joy-base').style.display = 'none';
-        document.getElementById('game-pad').style.display = 'flex';
-        document.getElementById('spec-btn').textContent = '🌀 Телепорт (-5)';
-        setBanner(floors[fl].name + ' • Дверь ' + getDoorLabel());
-    }, 550);
-}
+    document.getElementById('chat-toggle-btn').onclick = () => {
+      document.getElementById('chat-box').classList.toggle('hidden');
+    };
+    document.getElementById('chat-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.value.trim()) {
+        const text = e.target.value.trim();
+        addChatLine('Вы', text);
+        if (realtimeChannel) {
+          realtimeChannel.send({ type: 'broadcast', event: 'chat', payload: { sender: playerId, text } });
+        }
+        e.target.value = '';
+      }
+    });
 
-function exitToLobby() {
-    clearTimeout(mTimer); mode = 'lobby';
-    document.getElementById('game-pad').style.display = 'none';
-    document.getElementById('lobby-pad').style.display = 'flex';
-    document.getElementById('joy-base').style.display = 'block';
-    setBanner('Подойди к лифту и нажми «Войти в лифт»');
-}
+    // === 5. ЕЖЕДНЕВНЫЙ МАГАЗИН В ЛОББИ И ПРЕДЗАБЕГОВЫЙ МАГАЗИН В ЛИФТЕ ===
+    const ALL_SHOP_POOL = [
+      { id: 'lighter', label: '🔥 Зажигалка', price: 30, isLightSource: true },
+      { id: 'flashlight', label: '🔦 Фонарик', price: 60, isLightSource: true },
+      { id: 'vitamins', label: '💊 Витамины', price: 50, isLightSource: false },
+      { id: 'lockpick', label: '🗝️ Отмычки', price: 45, isLightSource: false },
+      { id: 'candle', label: '🕯️ Свеча', price: 40, isLightSource: true },
+      { id: 'crucifix', label: '✝️ Крест', price: 120, isLightSource: false }
+    ];
 
-function toggleHide() {
-    playSfx(false); hidden = !hidden;
-    document.getElementById('hide-btn').textContent = hidden ? '🚪 Выйти' : '🗄 В шкаф';
-}
+    function buildDailyShop() {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('daily-shop-date').textContent = `Обновление ассортимента: ${today}`;
+      const seed = today.split('-').reduce((a, b) => a + parseInt(b, 10), 0);
+      const container = document.getElementById('daily-shop-items');
+      container.innerHTML = '';
 
-function handleSpecial() {
-    if (monster === 'Flash' && !turnedAway) {
-        turnedAway = true; setBanner('🙈 Вы отвернулись от Flash! Теперь в шкаф!'); return;
+      for (let i = 0; i < 4; i++) {
+        const item = ALL_SHOP_POOL[(seed + i) % ALL_SHOP_POOL.length];
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `<div>${item.label}</div><div style="color:#ffd700;margin-top:4px;">${item.price} Ручек</div>`;
+        card.onclick = () => buyShopItem(item);
+        container.appendChild(card);
+      }
     }
-    if (termLocked) {
-        const code = Math.floor(100 + Math.random() * 899);
-        const ans = prompt('TERMINAL LOCKED (The Administrator)\nВведите код: ' + code);
-        if (ans && ans.trim() === String(code)) { termLocked = false; monster = null; document.getElementById('spec-btn').textContent = '🌀 Телепорт (-5)'; setBanner('✅ Терминал починен!'); }
+
+    function buildPreRunShop() {
+      const container = document.getElementById('prerun-shop-items');
+      container.innerHTML = '';
+      ALL_SHOP_POOL.slice(0, 4).forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `<div>${item.label}</div><div style="color:#ffd700;margin-top:4px;">${item.price} Ручек</div>`;
+        card.onclick = () => buyShopItem(item);
+        container.appendChild(card);
+      });
+    }
+
+    function buyShopItem(item) {
+      if (knobs < item.price) {
+        showBanner('Недостаточно Ручек!');
         return;
+      }
+      if (addItemToSlots({ ...item })) {
+        knobs -= item.price;
+        document.getElementById('knobs-count').textContent = knobs;
+        showBanner(`Куплено: ${item.label}`);
+      } else {
+        showBanner('Все 6 слотов заполнены!');
+      }
     }
-    if (bossBombs > 0) {
-        bossBombs--; playSfx(false);
-        if (bossBombs === 0) { monster = null; knobs += 30; updateKnobs(); document.getElementById('spec-btn').textContent = '🌀 Телепорт (-5)'; setBanner('🔥 Оружие The Criminal уничтожено!'); }
-        else document.getElementById('spec-btn').textContent = '💥 Бомбы (' + bossBombs + ')';
-        return;
+
+    document.getElementById('lobby-shop-btn').onclick = () => {
+      buildDailyShop();
+      document.getElementById('daily-shop-modal').classList.remove('hidden');
+    };
+    document.getElementById('close-daily-shop').onclick = () => {
+      document.getElementById('daily-shop-modal').classList.add('hidden');
+    };
+
+    // === 6. 3D-ЛОББИ С 6 ОТДЕЛЬНЫМИ КАБИНАМИ ЛИФТОВ И ТАЙМЕРОМ 5 СЕКУНД ===
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const ELEVATORS = [
+      { id: 'hotel', name: 'ОТЕЛЬ (100)', x: -10, z: -8 },
+      { id: 'mines', name: 'ШАХТЫ (100)', x: -6, z: -8 },
+      { id: 'rooms', name: 'АРХИВЫ (1300 A-Z)', x: -2, z: -8 },
+      { id: 'backdoor', name: 'ЧЁРНЫЙ ХОД (50)', x: 2, z: -8 },
+      { id: 'stairwell', name: 'ЛЕСТНИЦА (50)', x: 6, z: -8 },
+      { id: 'outdoors', name: 'УЛИЦА (36)', x: 10, z: -8 }
+    ];
+
+    let elevatorZoneBoxes = [];
+    let elevatorTimer = null;
+    let activeElevatorId = null;
+
+    function makeTextTexture(text, bg = '#2b180a', fg = '#ffd700') {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = fg; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 504, 120);
+      ctx.fillStyle = fg; ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 256, 64);
+      return new THREE.CanvasTexture(c);
     }
-    if (monster || hidden) return;
-    door = Math.max(1, door - 5);
-    savedTpFloor = activeFloor; savedTpDoor = door;
-    setBanner('🌀 Телепорт сохранён на 5 комнат назад (' + getDoorLabel() + ')!');
-}
 
-function openNextDoor() {
-    if (hidden || termLocked || bossBombs > 0) return;
-    if (monster) { die('Вы открыли дверь во время атаки ' + monster + '!'); return; }
-    playSfx(false);
-    if (door >= floors[activeFloor].total) { knobs += 100; updateKnobs(); alert('🎉 Этаж пройден! +100 кнобсов!'); exitToLobby(); return; }
-    door++; knobs += 1; turnedAway = false; updateKnobs();
+    function buildLobby() {
+      inLobby = true;
+      currentFloor = 'lobby';
+      worldGroup.clear();
+      elevatorZoneBoxes = [];
+      document.getElementById('location-pill').textContent = 'Лобби';
+      document.getElementById('lobby-shop-btn').classList.remove('hidden');
+      renderSlots();
 
-    if (activeFloor === 'rooftop' && (door % 300 === 0)) {
-        monster = 'The Criminal'; bossBombs = 4; playSfx(true);
-        document.getElementById('spec-btn').textContent = '💥 Бомбы (4)';
-        setBanner('💀 БОСС: The Criminal! Разрушьте бомбы!'); return;
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(28, 0.5, 24),
+        new THREE.MeshStandardMaterial({ color: 0x3b1f12 })
+      );
+      floor.position.set(0, -0.25, -2);
+      worldGroup.add(floor);
+
+      const backWall = new THREE.Mesh(
+        new THREE.BoxGeometry(28, 6, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x241309 })
+      );
+      backWall.position.set(0, 3, -10.5);
+      worldGroup.add(backWall);
+
+      // 6 физических кабин лифтов
+      ELEVATORS.forEach(el => {
+        const cabin = new THREE.Group();
+        cabin.position.set(el.x, 0, el.z);
+
+        const cabFloor = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 0.1, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0x555555 })
+        );
+        cabin.add(cabFloor);
+
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.8, 0.7),
+          new THREE.MeshBasicMaterial({ map: makeTextTexture(el.name) })
+        );
+        sign.position.set(0, 3.6, 1.65);
+        cabin.add(sign);
+
+        const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.3, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a2c16 }));
+        leftFrame.position.set(-1.35, 1.65, 0);
+        cabin.add(leftFrame);
+
+        const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.3, 3.2), new THREE.MeshStandardMaterial({ color: 0x4a2c16 }));
+        rightFrame.position.set(1.35, 1.65, 0);
+        cabin.add(rightFrame);
+
+        worldGroup.add(cabin);
+        elevatorZoneBoxes.push({ id: el.id, name: el.name, minX: el.x - 1.2, maxX: el.x + 1.2, minZ: el.z - 1.5, maxZ: el.z + 1.5 });
+      });
+
+      camera.position.set(0, 1.7, 5);
     }
-    if (Math.random() < 0.34) {
-        spawnEntity();
-    } else {
-        setBanner(floors[activeFloor].name + ' • Дверь ' + getDoorLabel());
-    }
-}
-function spawnEntity() {
-    if (activeFloor === 'rooftop') {
-        const r = Math.random();
-        if (getDoorLabel().includes('Радиовышка') && r < 0.45) {
-            monster = 'Flash'; playSfx(true); document.getElementById('spec-btn').textContent = '🙈 Отвернуться';
-            setBanner('⚡ РАДИОВЫШКА: Flash! Нажмите «Отвернуться», потом в шкаф!');
-            mTimer = setTimeout(function() {
-                if (!turnedAway || !hidden) die('Flash ослепил вас!');
-                else { monster = null; document.getElementById('spec-btn').textContent = '🌀 Телепорт (-5)'; setBanner('😮‍💨 Вы пережили Flash!'); }
-            }, 3400);
-            return;
-        }
-        if (r < 0.3) {
-            monster = 'The Administrator'; termLocked = true; playSfx(true);
-            document.getElementById('spec-btn').textContent = '💻 Fix Terminal';
-            setBanner('💻 The Administrator заблокировал терминал!');
-            return;
-        }
-        if (r < 0.65) { monster = 'The KYTP'; playSfx(true); setBanner('🌩 ГРОМКИЙ ГРОМ! Жёлтое небо — The KYTP! В шкаф!'); }
-        else { monster = 'Fkash'; playSfx(true); setBanner('😈 Тёмная улыбка Fkash! В шкаф!'); }
-    } else {
-        const list = activeFloor === 'archives' ? new Array('Bash', 'Drones', 'Scribbles', 'Swarm of Drones') : new Array('Rush', 'Ambush', 'Screech', 'Seek');
-        monster = list.at(Math.floor(Math.random() * list.length));
-        playSfx(true); setBanner('⚠️ Приближается ' + monster + '! В шкаф!');
-    }
-    mTimer = setTimeout(function() {
-        if (!hidden) {
-            if (hasCrucifix) { hasCrucifix = false; setBanner('✝️ Крест спас вас от ' + monster + '!'); }
-            else { die('Вас поймал ' + monster + '!'); return; }
-        } else setBanner('😮‍💨 ' + monster + ' пронёсся мимо!');
-        monster = null;
-    }, 2900);
-}
-
-function die(reason) {
-    clearTimeout(mTimer);
-    document.getElementById('death-title').textContent = (activeFloor === 'rooftop' || activeFloor === 'archives') ? 'Curious Light' : 'Guiding Light';
-    document.getElementById('death-reason').textContent = reason;
-    document.getElementById('death-modal').style.display = 'flex';
-}
-
-function drawPlayer(ctx, x, y, skId, label, walk, t) {
-    const sk = skins.find(function(s) { return s.id === skId; }) || skins.at(0);
-    const bob = walk ? Math.abs(Math.sin(t * 14)) * 5 : 0;
-    const leg = walk ? Math.sin(t * 14) * 8 : 0;
-    ctx.fillStyle = 'rgb(20, 20, 28)'; ctx.fillRect(x - 10 + leg, y - 24, 8, 24); ctx.fillRect(x + 2 - leg, y - 24, 8, 24);
-    ctx.fillStyle = sk.body; ctx.fillRect(x - 14, y - 58 - bob, 28, 35);
-    ctx.fillStyle = sk.head; ctx.fillRect(x - 11, y - 80 - bob, 22, 20);
-    ctx.fillStyle = 'black'; ctx.fillRect(x - 5, y - 74 - bob, 3, 4); ctx.fillRect(x + 4, y - 74 - bob, 3, 4);
-    ctx.fillStyle = 'white'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(label, x - 20, y - 88 - bob);
-}
-
-function render(now) {
-    const t = now / 1000;
-    const c = document.getElementById('game-canvas');
-    if (c.width !== window.innerWidth || c.height !== window.innerHeight) { c.width = window.innerWidth; c.height = window.innerHeight; }
-    const ctx = c.getContext('2d');
-    const W = c.width, H = c.height;
-
-    if (mode === 'lobby') {
-        const moving = Math.abs(joyDX) > 0.1;
-        if (moving) {
-            playerX = Math.max(40, Math.min(W - 40, playerX + joyDX * 4.5));
-            if (srvNum > 0 && Math.random() < 0.25) broadcast({ type: 'move', sender: playerName, x: playerX / W, skin: equippedSkin });
-        }
-        ctx.fillStyle = 'rgb(42, 26, 16)'; ctx.fillRect(0, 0, W, H * 0.72);
-        ctx.fillStyle = 'rgb(26, 16, 10)'; ctx.fillRect(0, H * 0.72, W, H * 0.28);
-        ctx.fillStyle = 'rgb(140, 26, 26)'; ctx.fillRect(0, H * 0.76, W, 38);
-
-        const list = zones.slice();
-        if (savedTpFloor) list.push({ x: 730, type: 'tp', label: '🌀 Телепорт (' + savedTpDoor + ')', color: 'rgb(139, 92, 246)' });
-
-        nearZone = null;
-        list.forEach(function(z) {
-            const zx = (z.x / 780) * W;
-            const near = Math.abs(playerX - zx) < 42;
-            if (near) nearZone = z;
-            ctx.fillStyle = 'rgb(18, 14, 12)'; ctx.fillRect(zx - 28, H * 0.72 - 115, 56, 115);
-            ctx.strokeStyle = near ? 'rgb(250, 204, 21)' : 'rgb(180, 140, 90)'; ctx.lineWidth = 2.5;
-            ctx.strokeRect(zx - 28, H * 0.72 - 115, 56, 115);
-            const open = (z.type === 'floor' && near) ? 14 : 0;
-            ctx.fillStyle = z.color;
-            ctx.fillRect(zx - 26, H * 0.72 - 113, 25 - open, 111);
-            ctx.fillRect(zx + 1 + open, H * 0.72 - 113, 25 - open, 111);
-            ctx.fillStyle = 'white'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(z.label.slice(0, 14), zx - 34, H * 0.72 - 122);
-        });
-
-        const btn = document.getElementById('lobby-act-btn');
-        if (nearZone) { btn.style.display = 'block'; btn.textContent = nearZone.label; } else btn.style.display = 'none';
-
-        Object.keys(remotePlayers).forEach(function(k) { const p = remotePlayers[k]; drawPlayer(ctx, p.x * W, H * 0.8, p.skin, k, false, t); });
-        drawPlayer(ctx, playerX, H * 0.8, equippedSkin, 'Ты', moving, t);
-    } else {
-        const fl = floors[activeFloor];
-        const blink = Boolean(monster) && (Math.floor(t * 14) % 2 === 0);
-        ctx.fillStyle = (monster === 'The KYTP' && blink) ? 'rgb(130, 105, 20)' : (blink ? 'rgb(30, 8, 8)' : fl.wall);
-        ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = 'rgb(24, 18, 14)'; ctx.fillRect(0, H * 0.75, W, H * 0.25);
-
-        ctx.fillStyle = activeFloor === 'rooftop' ? 'rgb(55, 65, 81)' : 'rgb(84, 52, 30)';
-        ctx.fillRect(W / 2 - 65, H * 0.75 - 165, 130, 165);
-        ctx.fillStyle = 'rgb(235, 205, 145)'; ctx.fillRect(W / 2 - 42, H * 0.75 - 148, 84, 24);
-        ctx.fillStyle = 'black'; ctx.font = 'bold 13px monospace'; ctx.fillText(getDoorLabel().slice(0, 9), W / 2 - 36, H * 0.75 - 131);
-
-        ctx.fillStyle = 'rgb(56, 36, 22)'; ctx.fillRect(W * 0.12, H * 0.75 - 170, 85, 170);
-
-        if (monster) {
-            const mx = W / 2 + Math.sin(t * 45) * 8, my = H * 0.5;
-            ctx.fillStyle = 'rgb(10, 10, 14)'; ctx.beginPath(); ctx.arc(mx, my, 52, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = (monster === 'Flash' || monster === 'The KYTP') ? 'rgb(253, 224, 71)' : 'white';
-            ctx.beginPath(); ctx.arc(mx - 18, my - 12, 9, 0, Math.PI * 2); ctx.arc(mx + 18, my - 12, 9, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(mx, my + 8, 26, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-        }
-        if (hidden) { ctx.fillStyle = 'rgba(0,0,0,0.86)'; ctx.fillRect(0, 0, W, H); ctx.clearRect(W / 2 - 110, H * 0.35, 220, 20); ctx.clearRect(W / 2 - 110, H * 0.45, 220, 20); }
-    }
-    requestAnimationFrame(render);
-}
-requestAnimationFrame(render);
-</script>
-</body>
-</html>
-
-
-
+  </script>
