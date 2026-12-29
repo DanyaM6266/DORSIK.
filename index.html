@@ -83,18 +83,12 @@
     }
 
     /* Взгляд из шкафа через жалюзи-щели */
-    #locker-slats-overlay {
+        #locker-slats-overlay {
       position: fixed; inset: 0; pointer-events: none; z-index: 12;
-      background: repeating-linear-gradient(
-        to bottom,
-        rgba(6, 3, 1, 0.96) 0px,
-        rgba(6, 3, 1, 0.96) 22px,
-        transparent 22px,
-        transparent 39px
-      );
-      box-shadow: inset 0 0 95px 38px rgba(0, 0, 0, 0.96);
-    }
-
+      background: radial-gradient(circle, transparent 32%, rgba(8, 4, 2, 0.94) 85%);
+      box-shadow: inset 0 0 110px 45px rgba(0, 0, 0, 0.96);
+        }
+    
     /* Мини-игра сердцебиения в шкафу */
     #heartbeat-box {
       position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
@@ -663,7 +657,11 @@
       const useBtn = document.getElementById('use-item-btn');
 
       if (lockerAnimState !== 'none') return;
-
+      leftArm.visible = !isHiding;
+      rightArm.visible = !isHiding;
+      leftArm.position.set(-0.36, -0.52, -0.22);
+      leftArm.rotation.set(0, 0, 0);
+      
       if (!item) {
         rightArm.position.set(0.36, -0.52, -0.22);
         rightArm.rotation.set(0, 0, 0);
