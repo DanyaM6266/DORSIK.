@@ -1321,7 +1321,7 @@
           });
           showBanner(' Проход зарос MELD! Дёрните красный пожарный рычаг слева!');
         }
-
+            }
       } else if (floor === 'outdoors') {
         const path = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.04, roomL), new THREE.MeshStandardMaterial({ color: 0x546e7a }));
         path.position.set(0, 0.02, -roomL / 2 + 2);
@@ -1932,6 +1932,10 @@
           clearRoomEntities();
           document.getElementById('death-title').textContent = `Вы погибли от сущности: ${deadName}`;
           document.getElementById('death-tip').textContent = deadTip;
+                    const isYellow = (currentFloor === 'stairwell' || currentFloor === 'rooms' || currentFloor === 'backdoor');
+          document.getElementById('death-title').style.color = isYellow ? '#ffd54f' : '#4fc3f7';
+          document.getElementById('death-tip').style.color = isYellow ? '#fff3cd' : '#cde8ff';
+          document.querySelector('#death-modal .shop-card').style.borderColor = isYellow ? '#ffd54f' : '#4fc3f7';
           document.getElementById('death-modal').classList.remove('hidden');
           startGuidingMusic();
         }
