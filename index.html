@@ -1491,21 +1491,13 @@
         const fx = document.getElementById('fx-overlay');
         fx.style.background = 'radial-gradient(circle, rgba(79,195,247,0.45) 0%, rgba(13,71,161,0.85) 100%)';
         setTimeout(() => fx.style.background = 'radial-gradient(circle, transparent 45%, rgba(180, 0, 0, 0) 100%)', 900);
-        showBanner(`✝️ РАСПЯТИЕ ИЗГНАЛО СУЩНОСТЬ: ${entityName.toUpperCase()}!`);
+        showBanner(`✝️ Успешное применение креста!: ${entityName.toUpperCase()}!`);
         return true;
       }
       return false;
     }
 
-    function triggerJumpscare(entityName, guidingTip, colorHex = 0xff1744) {
-      if (activeJumpscare || !inLobby && playerHp  {
-      SFX.click();
-      stopGuidingMusic();
-      document.getElementById('death-modal').classList.add('hidden');
-      playerHp = 100;
-      updateHp(0);
-      buildLobby();
-    };
+    
 
     function spawnAllEntities(floor, num, l1, l2) {
       currentRoomLights = [l1, l2];
